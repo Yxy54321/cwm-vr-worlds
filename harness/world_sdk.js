@@ -233,6 +233,28 @@ export class WorldHarnessSDK {
     this.cameraPresets.set(name, { position, target, fov });
   }
 
+  addInitialState(patch) {
+    Object.assign(this.initialState, structuredClone(patch));
+    Object.assign(this.state, structuredClone(patch));
+    this._renderHudState();
+  }
+
+  refreshHUD() {
+    if (!this._hudEl) return;
+    const camWrap = this._hudEl.querySelector('#cwm-cams');
+    if (camWrap) {
+      camWrap.innerHTML = '';
+      for (const name of this.cameraPresets.keys()) {
+        const b = document.createElement('button');
+        b.className = 'act-btn';
+        b.textContent = name;
+        b.onclick = () => this.setCameraPreset(name);
+        camWrap.appendChild(b);
+      }
+    }
+    this._renderHudState();
+  }
+
   setResetHandler(fn) {
     this._onReset = fn;
   }
@@ -544,11 +566,12 @@ export class WorldHarnessSDK {
         <button class="tab-btn" data-tab="audit">Physics & Graph</button>
       </div>
       <div id="cwm-pane-actions">
-        <div class="sec-title"><span>Step 2.3 · Multi-Object Combos</span></div>
+        <input id="cwm-act-search" type="text" placeholder="Search interactions (e.g. kettle, sponge, radio, dryer)..." style="width:100%;box-sizing:border-box;margin-bottom:7px;padding:5px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.38);color:#eef2f7;font-size:10.5px;outline:none;" />
+        <div class="sec-title"><span>Step 2.3 · Multi-Object Combos</span><span id="cwm-cnt-combo"></span></div>
         <div class="btn-grid" id="cwm-acts-combo"></div>
-        <div class="sec-title"><span>Step 2.2 · Pairwise Edge Couplings</span></div>
+        <div class="sec-title"><span>Step 2.2 · Pairwise Edge Couplings</span><span id="cwm-cnt-edge"></span></div>
         <div class="btn-grid" id="cwm-acts-edge"></div>
-        <div class="sec-title"><span>Step 2.1 · Node Affordances (>=3/obj)</span></div>
+        <div class="sec-title"><span>Step 2.1 · Node Affordances (>=3/obj)</span><span id="cwm-cnt-node"></span></div>
         <div class="btn-grid" id="cwm-acts-node"></div>
         <div class="sec-title"><span>Continuous Physical State</span><button class="act-btn" id="cwm-reset-btn" style="padding:1px 6px;font-size:9.5px">Reset</button></div>
         <div class="state-box" id="cwm-state"></div>
@@ -592,6 +615,14 @@ export class WorldHarnessSDK {
       camWrap.appendChild(b);
     }
 
+    const searchEl = hud.querySelector('#cwm-act-search');
+    if (searchEl) {
+      searchEl.oninput = () => {
+        this._actFilter = searchEl.value.trim().toLowerCase();
+        this._renderHudState();
+      };
+    }
+
     hud.querySelector('#cwm-reset-btn').onclick = () => window.__WORLD_API__.reset();
 
     hud.querySelector('#cwm-audit-btn').onclick = () => {
@@ -607,6 +638,7 @@ export class WorldHarnessSDK {
     this._renderHudState();
 
     window.addEventListener('keydown', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       if (e.key === 'h' || e.key === 'H') this.setHudVisible(!this._hudVisible);
     });
   }
@@ -635,9 +667,13 @@ export class WorldHarnessSDK {
       edge: this._hudEl.querySelector('#cwm-acts-edge'),
       node: this._hudEl.querySelector('#cwm-acts-node')
     };
+    const counts = { combo: 0, edge: 0, node: 0 };
+    const filter = this._actFilter || '';
     Object.values(wraps).forEach(w => { if (w) w.innerHTML = ''; });
 
     for (const act of this.actions.values()) {
+      const hay = `${act.label} ${act.id} ${(act.entities || []).join(' ')}`.toLowerCase();
+      if (filter && !hay.includes(filter)) continue;
       const check = act.precondition(this.state, {});
       const b = document.createElement('button');
       b.className = `act-btn ${act.tier}`;
@@ -645,8 +681,16 @@ export class WorldHarnessSDK {
       b.title = act.physicsLaw ? `${act.physicsLaw}${!check.ok ? ' | Blocked: ' + check.reason : ''}` : (check.reason || '');
       if (!check.ok) b.classList.add('blocked');
       b.onclick = () => this.performAction(act.id);
-      (wraps[act.tier] || wraps.node).appendChild(b);
+      const t = wraps[act.tier] ? act.tier : 'node';
+      wraps[t].appendChild(b);
+      counts[t]++;
     }
+    const cCombo = this._hudEl.querySelector('#cwm-cnt-combo');
+    const cEdge = this._hudEl.querySelector('#cwm-cnt-edge');
+    const cNode = this._hudEl.querySelector('#cwm-cnt-node');
+    if (cCombo) cCombo.textContent = `${counts.combo}`;
+    if (cEdge) cEdge.textContent = `${counts.edge}`;
+    if (cNode) cNode.textContent = `${counts.node}`;
 
     this._updateLiveStateTextOnly();
 

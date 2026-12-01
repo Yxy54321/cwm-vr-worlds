@@ -3,7 +3,7 @@
   "title": "Blind Test \u00b7 Multi-Region Laundry Room & Washing Machine",
   "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/blind_test_laundry_room.spec.json",
   "spec_sha256": "4f1c26a90351d435c6d031b3df01e89df1f027877f80789596234d7ec2b13760",
-  "timestamp_utc": "2026-12-01T15:56:57.592251+00:00",
+  "timestamp_utc": "2026-12-01T16:57:04.216826+00:00",
   "overall_passed": true,
   "gate1_spec_and_graph": {
     "passed": true,

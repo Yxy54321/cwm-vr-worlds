@@ -27,8 +27,12 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
-import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=3';
+import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js?v=4';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=4';
+import { installStudyRounds1To5 } from './modules/study_rounds_1_5.js?v=1';
+import { installStudyRounds6To10 } from './modules/study_rounds_6_10.js?v=1';
+import { installStudyRounds11To15 } from './modules/study_rounds_11_15.js?v=1';
+import { applyStudyPhotorealUpgrade } from './modules/study_photoreal_upgrade.js?v=1';
 
 // ============================================================================
 // 1. RENDERER, SCENE & COZY NIGHT STUDY IBL (LOOP 1 PHOTOREALISM)
@@ -1003,8 +1007,11 @@ harness.registerAction('combo_restore_reading_mode', {
   }
 });
 
+const extResetCallbacks = [];
+const extTickCallbacks = [];
 harness.setResetHandler(() => {
   if (typeof vrRig !== 'undefined') vrRig.resetAllMovables();
+  for (const fn of extResetCallbacks) fn();
   activeMatch.visible = false; candleFlameGroup.visible = false;
   cloudGroup.position.x = 0; dyn.matchHeatingCandle = false; dyn.gustPulse = 0;
   dyn.candleXTarget = 0.37; dyn.bookSlideTarget = 0;
@@ -1041,24 +1048,50 @@ harness.onStateChange((st, diff) => {
 });
 
 harness.mountHUD({
-  hints: 'Try: Close Matchbox Tray then Strike Match, OR trigger Wind Gust while Window is closed — preconditions enforce physics!'
+  hints: '15 Incremental Realism Rounds Active! Click any prop directly, Shift+Drag to grab/pour/snuff, or press H to hide HUD.'
 });
 
-// Direct 3D Clicks
+// Install 15 Incremental Realism Rounds (R1–R15) for Midnight Study!
+const studyCtx = {
+  THREE, scene, camera, renderer, harness, vrRig,
+  refs: {
+    deskGroup, deskTop, deskMat, wallMat, curtainMat, curtainL, curtainR,
+    windowGroup, skyPlane, moonMesh, moonHalo, cloudGroup,
+    lampGroup, lampPointLight, laptopGroup, laptopScreenMat, candleGroup, matchboxGroup, bookStackGroup,
+    ambientLight, moonLight, candleLight, spawnSmoke, nightSkyMat: null
+  },
+  onTick: (fn) => extTickCallbacks.push(fn),
+  onReset: (fn) => extResetCallbacks.push(fn)
+};
+installStudyRounds1To5(studyCtx);
+installStudyRounds6To10(studyCtx);
+installStudyRounds11To15(studyCtx);
+applyStudyPhotorealUpgrade(studyCtx);
+harness.refreshHUD();
+vrRig.rebuildVRMenu();
+
+// Direct 3D Clicks (covers ALL original + 15-round entities!)
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (e.shiftKey) return;
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects([lampGroup, bookStackGroup, laptopGroup, matchboxGroup, candleGroup, windowGroup], true);
+  const clickableRoots = [];
+  for (const ent of harness.entities.values()) {
+    if (ent.object3D && ent.object3D.visible && ent.category !== 'surface') clickableRoots.push(ent.object3D);
+  }
+  const hits = raycaster.intersectObjects(clickableRoots, true);
   if (!hits.length) return;
   let obj = hits[0].object;
   while (obj && !obj.userData.entityId) obj = obj.parent;
   const id = obj?.userData?.entityId;
+  const extHandler = vrRig.entityInteractHandlers.get(id);
+  if (extHandler) { extHandler(hits[0].object); return; }
   if (id === 'desk_lamp') harness.performAction('lamp_pull_chain');
   else if (id === 'book_stack') harness.performAction('book_open_cover');
   else if (id === 'laptop') harness.performAction('laptop_toggle_lid');
@@ -1238,6 +1271,7 @@ function animate() {
     freq: 260 + st.wind_draft_mps * 240 + Math.sin(t * 2.1) * 45
   });
 
+  for (const fn of extTickCallbacks) fn(dt, t);
   vrRig.update(dt);
   if (!renderer.xr.isPresenting) controls.update();
   renderer.render(scene, camera);

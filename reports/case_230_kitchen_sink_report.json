@@ -3,7 +3,7 @@
   "title": "WBench Case 230 \u00b7 Modern Kitchen Sink",
   "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/case_230_kitchen_sink.spec.json",
   "spec_sha256": "b7f48321aee4c14a867e2d4519dd891736f34f29c6a7536a4322ccc021351636",
-  "timestamp_utc": "2026-12-01T15:56:57.852901+00:00",
+  "timestamp_utc": "2026-12-01T16:57:05.596730+00:00",
   "overall_passed": true,
   "gate1_spec_and_graph": {
     "passed": true,

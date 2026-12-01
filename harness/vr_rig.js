@@ -62,8 +62,11 @@ export class UniversalVRRig {
     this.scene.add(this.rig);
     this.rig.add(this.camera);
 
-    // Movable rigid-body registry
+    // Movable rigid-body registry & Proximity/Tilt direct-manipulation rules
     this.movables = new Map();
+    this.proximityRules = [];
+    this.entityInteractHandlers = new Map();
+    this._vrMenuPage = 0;
     this._initMovables(movableIds);
 
     // Dual Quest controllers state
@@ -119,6 +122,107 @@ export class UniversalVRRig {
         friction: ent.physics?.friction ?? 0.65
       });
     }
+  }
+
+  /**
+   * Dynamically register a newly created prop entity as 6-DoF VR grabbable & throwable!
+   */
+  registerMovable(id) {
+    const ent = this.harness.entities.get(id);
+    if (!ent || !ent.object3D || this.movables.has(id) || this.excludeIds.has(id)) return false;
+    this.scene.updateMatrixWorld(true);
+    const box = this.harness._computePhysicalBox(ent.object3D);
+    const originPos = ent.object3D.position.clone();
+    const baseOffsetY = box.isEmpty() ? 0 : (originPos.y - box.min.y);
+    this.movables.set(id, {
+      id, ent, object3D: ent.object3D,
+      homePos: originPos.clone(), homeQuat: ent.object3D.quaternion.clone(),
+      homeSupportedBy: ent.supportedBy, baseOffsetY,
+      vel: new THREE.Vector3(), angVel: new THREE.Vector3(),
+      grabbedBy: null, grabDistance: 0.5,
+      grabLocalOffset: new THREE.Vector3(), grabQuatOffset: new THREE.Quaternion(),
+      falling: false, freeMoved: false,
+      mass: ent.physics?.mass_kg ?? 1.0,
+      restitution: ent.physics?.restitution ?? 0.22,
+      friction: ent.physics?.friction ?? 0.65
+    });
+    return true;
+  }
+
+  /**
+   * Register a continuous 6-DoF physical proximity / tilt coupling rule
+   * (e.g. hold cup under faucet -> auto-fills; tilt bottle -> pours; rub sponge on plate -> scrubs!)
+   */
+  registerProximityRule({ id, sourceId, targetId = null, targetPoint = null, radius = 0.22, minTiltDeg = 0, cooldown = 0.45, requireGrabbed = false, onEnter = null, onTick = null, onExit = null }) {
+    this.proximityRules.push({
+      id, sourceId, targetId, targetPoint, radius, minTiltDeg, cooldown, requireGrabbed,
+      onEnter, onTick, onExit, _active: false, _cd: 0
+    });
+  }
+
+  hapticPulse(ctrlState, intensity = 0.35, durationMs = 35) {
+    try {
+      const act = ctrlState?.inputSource?.gamepad?.hapticActuators?.[0];
+      if (act && typeof act.pulse === 'function') act.pulse(intensity, durationMs);
+    } catch (_) {}
+  }
+
+  _stepProximityRules(dt) {
+    if (!this.proximityRules.length) return;
+    const srcPos = new THREE.Vector3();
+    const tgtPos = new THREE.Vector3();
+    const upVec = new THREE.Vector3();
+    for (const r of this.proximityRules) {
+      r._cd = Math.max(0, r._cd - dt);
+      const srcEnt = this.harness.entities.get(r.sourceId);
+      if (!srcEnt?.object3D || !srcEnt.object3D.visible) continue;
+      const m = this.movables.get(r.sourceId);
+      if (r.requireGrabbed && !m?.grabbedBy) {
+        if (r._active) { r._active = false; if (r.onExit) r.onExit(); }
+        continue;
+      }
+      srcEnt.object3D.getWorldPosition(srcPos);
+      if (r.targetPoint) {
+        tgtPos.set(...r.targetPoint);
+      } else if (r.targetId) {
+        const tgtEnt = this.harness.entities.get(r.targetId);
+        if (!tgtEnt?.object3D) continue;
+        tgtEnt.object3D.getWorldPosition(tgtPos);
+      } else {
+        tgtPos.copy(srcPos);
+      }
+
+      const dist = srcPos.distanceTo(tgtPos);
+      let tiltOk = true;
+      if (r.minTiltDeg > 0) {
+        upVec.set(0, 1, 0).applyQuaternion(srcEnt.object3D.getWorldQuaternion(new THREE.Quaternion()));
+        const tiltDeg = THREE.MathUtils.radToDeg(Math.acos(Math.max(-1, Math.min(1, upVec.y))));
+        tiltOk = tiltDeg >= r.minTiltDeg;
+      }
+      const inRange = (dist <= r.radius) && tiltOk;
+      if (inRange) {
+        if (!r._active) {
+          r._active = true;
+          if (r.onEnter && r._cd <= 0) {
+            r.onEnter({ dist, srcPos, tgtPos });
+            r._cd = r.cooldown;
+            if (m?.grabbedBy && typeof m.grabbedBy === 'object') this.hapticPulse(m.grabbedBy, 0.35, 35);
+          }
+        }
+        if (r.onTick) r.onTick(dt, { dist, srcPos, tgtPos, m });
+      } else if (r._active) {
+        r._active = false;
+        if (r.onExit) r.onExit();
+      }
+    }
+  }
+
+  registerEntityClickHandler(entityId, fn) {
+    this.entityInteractHandlers.set(entityId, fn);
+  }
+
+  registerSurface(surface) {
+    this.surfaces.push(surface);
   }
 
   isEntityManuallyMoved(id) {
@@ -343,9 +447,18 @@ export class UniversalVRRig {
 
     if (res.kind === 'vr_button') {
       this.audio.playClick(res.hit.point, { pitch: 1120, volume: 0.22 });
+      this.hapticPulse(ctrlState, 0.3, 25);
       const btn = res.button;
       if (btn.type === 'action') {
         this.harness.performAction(btn.actionId);
+      } else if (btn.type === 'prev_page') {
+        this._vrMenuPage = Math.max(0, this._vrMenuPage - 1);
+        this.rebuildVRMenu();
+        return;
+      } else if (btn.type === 'next_page') {
+        this._vrMenuPage += 1;
+        this.rebuildVRMenu();
+        return;
       } else if (btn.type === 'reset') {
         this.resetAllMovables();
         window.__WORLD_API__.reset();
@@ -365,7 +478,10 @@ export class UniversalVRRig {
         this._tryGrab(ctrlState, true);
         return;
       }
-      if (this.onInteractEntity) {
+      const customHandler = this.entityInteractHandlers.get(res.entityId);
+      if (customHandler) {
+        customHandler(res.hit.object);
+      } else if (this.onInteractEntity) {
         this.onInteractEntity(res.entityId, res.hit.object);
       }
       this._refreshVRPanelText();
@@ -481,6 +597,19 @@ export class UniversalVRRig {
     this.hoverLabel.visible = true;
   }
 
+  rebuildVRMenu() {
+    if (!this.vrPanel) return;
+    const wasVis = this.vrPanel.visible;
+    const pos = this.vrPanel.position.clone();
+    const quat = this.vrPanel.quaternion.clone();
+    this.scene.remove(this.vrPanel);
+    this.vrPanel = this._createSpatialVRMenu();
+    this.vrPanel.position.copy(pos);
+    this.vrPanel.quaternion.copy(quat);
+    this.vrPanel.visible = wasVis;
+    this.scene.add(this.vrPanel);
+  }
+
   _createSpatialVRMenu() {
     const g = new THREE.Group();
     g.userData.nonPhysical = true;
@@ -492,10 +621,10 @@ export class UniversalVRRig {
     const hTex = new THREE.CanvasTexture(hCanvas); hTex.colorSpace = THREE.SRGBColorSpace;
     g.userData.header = { canvas: hCanvas, ctx: hCtx, tex: hTex };
 
-    const panelW = 0.62, panelH = 0.68;
+    const panelW = 0.66, panelH = 0.76;
     const bg = new THREE.Mesh(
       new THREE.PlaneGeometry(panelW, panelH),
-      new THREE.MeshBasicMaterial({ color: '#0c1018', transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: '#0c1018', transparent: true, opacity: 0.90, side: THREE.DoubleSide })
     );
     bg.userData.nonPhysical = true;
     g.add(bg);
@@ -505,37 +634,61 @@ export class UniversalVRRig {
     headerMesh.userData.nonPhysical = true;
     g.add(headerMesh);
 
-    // Build clickable 3D buttons (up to 6 scene actions + Reset + Gallery)
-    const buttons = [];
-    const actionsList = this.vrActions.length
-      ? this.vrActions
-      : [...this.harness.actions.values()].filter(a => a.tier === 'combo' || a.tier === 'edge').slice(0, 6).map(a => ({
-          label: a.label.slice(0, 28), actionId: a.id, color: a.tier === 'combo' ? '#4c1d95' : '#115e59'
-        }));
-
-    for (const a of actionsList.slice(0, 6)) {
-      buttons.push({ type: 'action', label: a.label, actionId: a.actionId, color: a.color || '#1e3a5f' });
+    // Collect ALL actions (combos first, then edges, then nodes) with clean pagination!
+    const allActions = [];
+    const seen = new Set();
+    for (const a of this.vrActions) {
+      if (a.actionId && !seen.has(a.actionId)) { seen.add(a.actionId); allActions.push(a); }
     }
-    buttons.push({ type: 'reset', label: 'Reset World', color: '#334155' });
-    buttons.push({ type: 'gallery', label: 'All VR Worlds', color: '#1d4ed8' });
+    for (const tier of ['combo', 'edge', 'node']) {
+      for (const a of this.harness.actions.values()) {
+        if (a.tier === tier && !seen.has(a.id)) {
+          seen.add(a.id);
+          allActions.push({
+            label: a.label.slice(0, 32),
+            actionId: a.id,
+            color: tier === 'combo' ? '#4c1d95' : (tier === 'edge' ? '#115e59' : '#1e3a5f')
+          });
+        }
+      }
+    }
 
-    const startY = panelH / 2 - 0.195;
-    const rowH = 0.056;
-    buttons.forEach((btn, idx) => {
-      const bc = document.createElement('canvas'); bc.width = 480; bc.height = 64;
+    const perPage = 6;
+    const totalPages = Math.max(1, Math.ceil(allActions.length / perPage));
+    this._vrMenuPage = Math.max(0, Math.min(this._vrMenuPage, totalPages - 1));
+    const slice = allActions.slice(this._vrMenuPage * perPage, (this._vrMenuPage + 1) * perPage);
+
+    const makeBtnMesh = (btn, w, h, x, y) => {
+      const bc = document.createElement('canvas'); bc.width = Math.round(w * 760); bc.height = 64;
       const bctx = bc.getContext('2d');
-      bctx.fillStyle = btn.color; bctx.beginPath(); bctx.roundRect(4, 4, 472, 56, 12); bctx.fill();
+      bctx.fillStyle = btn.color; bctx.beginPath(); bctx.roundRect(4, 4, bc.width - 8, 56, 12); bctx.fill();
       bctx.strokeStyle = 'rgba(255,255,255,0.28)'; bctx.lineWidth = 2; bctx.stroke();
-      bctx.fillStyle = '#f8fafc'; bctx.font = 'bold 21px sans-serif'; bctx.textAlign = 'center';
-      bctx.fillText(btn.label, 240, 39);
+      bctx.fillStyle = '#f8fafc'; bctx.font = 'bold 20px sans-serif'; bctx.textAlign = 'center';
+      bctx.fillText(btn.label, bc.width / 2, 39);
       const btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace;
-      const bMesh = new THREE.Mesh(new THREE.PlaneGeometry(panelW - 0.06, rowH - 0.008), new THREE.MeshBasicMaterial({ map: btex }));
-      bMesh.position.set(0, startY - idx * rowH, 0.008);
+      const bMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: btex }));
+      bMesh.position.set(x, y, 0.008);
       bMesh.userData.vrButton = btn;
       bMesh.userData.nonPhysical = true;
       g.add(bMesh);
       g.userData.hitTargets.push(bMesh);
+    };
+
+    const startY = panelH / 2 - 0.19;
+    const rowH = 0.058;
+    slice.forEach((a, idx) => {
+      makeBtnMesh({ type: 'action', label: a.label, actionId: a.actionId, color: a.color || '#1e3a5f' }, panelW - 0.06, rowH - 0.008, 0, startY - idx * rowH);
     });
+
+    // Pagination bar (Page X / Y)
+    const navY = startY - perPage * rowH - 0.015;
+    makeBtnMesh({ type: 'prev_page', label: `< Prev (${this._vrMenuPage + 1}/${totalPages})`, color: '#334155' }, (panelW - 0.08) * 0.48, 0.048, -(panelW - 0.06) * 0.26, navY);
+    makeBtnMesh({ type: 'next_page', label: `Next > (${allActions.length} acts)`, color: '#334155' }, (panelW - 0.08) * 0.48, 0.048, (panelW - 0.06) * 0.26, navY);
+
+    // Utility footer (Reset + All VR Worlds)
+    const footY = navY - 0.058;
+    makeBtnMesh({ type: 'reset', label: 'Reset World', color: '#475569' }, (panelW - 0.08) * 0.48, 0.048, -(panelW - 0.06) * 0.26, footY);
+    makeBtnMesh({ type: 'gallery', label: 'All VR Worlds', color: '#1d4ed8' }, (panelW - 0.08) * 0.48, 0.048, (panelW - 0.06) * 0.26, footY);
 
     this._refreshVRPanelText(g);
     return g;
@@ -826,6 +979,9 @@ export class UniversalVRRig {
 
     // 2. Step ballistic gravity, bounce & friction for all released movable props!
     this._stepMovablePhysics(dt);
+
+    // 2.5. Step continuous 6-DoF VR/Desktop physical proximity & tilt couplings!
+    this._stepProximityRules(dt);
 
     // 3. Synchronize HRTF 3D Spatial Audio Listener with live Quest 6-DoF head pose!
     this.audio.updateListener();

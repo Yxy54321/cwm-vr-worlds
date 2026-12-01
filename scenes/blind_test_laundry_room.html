@@ -27,10 +27,14 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
-import { WorldHarnessSDK } from '../harness/world_sdk.js';
+import { WorldHarnessSDK } from '../harness/world_sdk.js?v=4';
 import { GeometryCraft, MaterialCraft, createStudioIBL, autoMountContactShadows } from '../harness/asset_craft.js';
 import { SpringDamper1D, ContainerFluidODE, RotationalDrumODE, MuJoCoTrajectoryPlayer } from '../harness/physics_kernel.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=3';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=4';
+import { installLaundryRounds1To5 } from './modules/laundry_rounds_1_5.js?v=1';
+import { installLaundryRounds6To10 } from './modules/laundry_rounds_6_10.js?v=1';
+import { installLaundryRounds11To15 } from './modules/laundry_rounds_11_15.js?v=1';
+import { applyLaundryPhotorealUpgrade } from './modules/laundry_photoreal_upgrade.js?v=1';
 
 // ============================================================================
 // 1. RENDERER, SCENE & UNIVERSAL UTILITY-ROOM IBL (ZERO CUSTOM SHADER HACKS!)
@@ -48,13 +52,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#d7dae0');
 scene.environment = createStudioIBL(renderer, 'utility_room');
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.03, 25);
-camera.position.set(0.06, 1.04, 2.02);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.03, 25);
+camera.position.set(0.24, 1.08, 2.30);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
-controls.target.set(-0.04, 0.56, -0.18);
+controls.target.set(0.18, 0.56, -0.22);
 controls.minDistance = 0.45;
 controls.maxDistance = 4.2;
 controls.maxPolarAngle = Math.PI * 0.50;
@@ -166,13 +170,20 @@ const frontPanel = new THREE.Mesh(frontPanelGeo, enamelMat);
 frontPanel.position.set(0, 0.43, 0.27); frontPanel.castShadow = true; frontPanel.receiveShadow = true;
 washerGroup.add(frontPanel);
 
-// Rear/side cabinet enclosure behind the open front porthole face
-const rearCabinet = new THREE.Mesh(GeometryCraft.beveledBox(0.62, 0.86, 0.56, { radius: 0.018, bevel: 0.010 }), enamelMat);
-rearCabinet.position.set(0, 0, -0.02); rearCabinet.castShadow = true; rearCabinet.receiveShadow = true;
+// Rear/side cabinet enclosure strictly BEHIND the recessed stainless steel drum (z = -0.30..+0.03)
+// plus outer top/side surround walls so the open porthole reveals the deep perforated stainless drum!
+const rearCabinet = new THREE.Mesh(GeometryCraft.beveledBox(0.62, 0.86, 0.34, { radius: 0.016, bevel: 0.008 }), enamelMat);
+rearCabinet.position.set(0, 0, -0.13); rearCabinet.castShadow = true; rearCabinet.receiveShadow = true;
 washerGroup.add(rearCabinet);
+const topDeck = new THREE.Mesh(GeometryCraft.beveledBox(0.62, 0.04, 0.56, { radius: 0.014, bevel: 0.006 }), enamelMat);
+topDeck.position.set(0, 0.82, -0.02); topDeck.castShadow = true; topDeck.receiveShadow = true; washerGroup.add(topDeck);
+for (const sx of [-0.295, 0.295]) {
+  const sideShell = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.86, 0.30), enamelMat);
+  sideShell.position.set(sx, 0.43, 0.13); sideShell.castShadow = true; sideShell.receiveShadow = true; washerGroup.add(sideShell);
+}
 // Dark recessed interior tub shadow backplane right behind drum so porthole looks genuinely deep!
-const drumInteriorBack = new THREE.Mesh(new THREE.CircleGeometry(0.218, 36), new THREE.MeshStandardMaterial({ color: '#2b323d', roughness: 0.5, metalness: 0.7 }));
-drumInteriorBack.position.set(0, 0.43, 0.08); washerGroup.add(drumInteriorBack);
+const drumInteriorBack = new THREE.Mesh(new THREE.CircleGeometry(0.218, 36), new THREE.MeshStandardMaterial({ color: '#1b2028', roughness: 0.55, metalness: 0.65 }));
+drumInteriorBack.position.set(0, 0.43, 0.06); washerGroup.add(drumInteriorBack);
 
 // Dark front control fascia strip
 const fascia = new THREE.Mesh(GeometryCraft.beveledBox(0.58, 0.135, 0.02, { radius: 0.008, bevel: 0.003 }), darkTrimMat);
@@ -653,8 +664,11 @@ harness.registerAction('combo_unload_clean_to_basket', {
   }
 });
 
+const extResetCallbacks = [];
+const extTickCallbacks = [];
 harness.setResetHandler(() => {
   if (typeof vrRig !== 'undefined') vrRig.resetAllMovables();
+  for (const fn of extResetCallbacks) fn();
   doorSpring.reset(0); drawerSpring.reset(0); dialSpring.reset(0);
   basketXSpring.reset(0.76); bottleXSpring.reset(0.19);
   drumFluid.reset(); drumRot.reset(); washTimer = 0; pourAnimT = 0;
@@ -725,23 +739,30 @@ harness.onStateChange((st, diff) => {
 });
 
 harness.mountHUD({
-  hints: 'Try: Click "START Wash Cycle" before loading clothes/detergent, OR click "Door: Open" while washing — strict interlock blocks!'
+  hints: '15 Incremental Realism Rounds Active! Click any appliance/prop directly, Shift+Drag to toss/load, or press H to hide HUD.'
 });
 
-// Direct 3D Raycast Clicks
+// Direct 3D Raycast Clicks (covers ALL original + 15-round entities!)
 const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (e.shiftKey) return;
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects([doorHingePivot, dispenserGroup, controlsGroup, g1.group, g2.group, bottleGroup, basketGroup], true);
+  const clickableRoots = [];
+  for (const ent of harness.entities.values()) {
+    if (ent.object3D && ent.object3D.visible && ent.category !== 'surface') clickableRoots.push(ent.object3D);
+  }
+  const hits = raycaster.intersectObjects(clickableRoots, true);
   if (!hits.length) return;
   let obj = hits[0].object;
   while (obj && !obj.userData.entityId) obj = obj.parent;
   const id = obj?.userData?.entityId;
+  const extHandler = vrRig.entityInteractHandlers.get(id);
+  if (extHandler) { extHandler(hits[0].object); return; }
   if (id === 'washer_door') harness.performAction('door_open_close');
   else if (id === 'washer_dispenser') harness.performAction('dispenser_slide');
   else if (id === 'washer_controls') harness.performAction('controls_start_wash');
@@ -761,6 +782,25 @@ mainLight.castShadow = true; mainLight.shadow.mapSize.set(1024, 1024); mainLight
 scene.add(mainLight);
 const fillLight = new THREE.PointLight('#e6f2ff', 0.9, 5.0);
 fillLight.position.set(-1.5, 1.8, 1.2); scene.add(fillLight);
+
+// Install 15 Incremental Realism Rounds (R1–R15) for Laundry Room!
+const laundryCtx = {
+  THREE, scene, camera, renderer, harness, vrRig,
+  refs: {
+    floorMesh, backWall, baseboard, wallMat, tileMat, oakMat, enamelMat, chromeMat, darkTrimMat,
+    shelfGroup, washerGroup, drumWall, drumBack, drumPivot, doorHingePivot, dispenserGroup, controlsGroup,
+    bottleGroup, bottleMesh, basketGroup, basketWall, basketFloor, g1, g2,
+    doorSpring, drumFluid, drumRot, mainLight, fillLight
+  },
+  onTick: (fn) => extTickCallbacks.push(fn),
+  onReset: (fn) => extResetCallbacks.push(fn)
+};
+installLaundryRounds1To5(laundryCtx);
+installLaundryRounds6To10(laundryCtx);
+installLaundryRounds11To15(laundryCtx);
+applyLaundryPhotorealUpgrade(laundryCtx);
+harness.refreshHUD();
+vrRig.rebuildVRMenu();
 
 // ============================================================================
 // 9. SUB-LOOP 2P: CONTINUOUS WASH CYCLE, DRUM ROTATION, FLUID & GARMENT ODE
@@ -893,6 +933,7 @@ function animate() {
     freq: inflow > 0.1 ? 1400 : (460 + Math.abs(Math.sin(rotOut.angleRad)) * 340)
   });
 
+  for (const fn of extTickCallbacks) fn(dt, t);
   vrRig.update(dt);
   updateLedScreen(st);
   if (!renderer.xr.isPresenting) controls.update();

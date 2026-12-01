@@ -367,4 +367,82 @@ export class SpatialAudioEngine {
       setTimeout(() => this.playTone(pos, { freq: f, duration: 0.45, volume: 0.22, type: 'triangle' }), idx * stepSec * 1000);
     });
   }
+
+  /** Bubbling liquid pour into cup/basin/drawer */
+  playPour(pos, { pitch = 520, duration = 0.75, volume = 0.28 } = {}) {
+    if (!this.ctx || this.ctx.state !== 'running' || this.muted) return;
+    this.playNoiseBurst(pos, { freq: pitch * 2.1, Q: 2.2, duration, volume: volume * 0.72, filterType: 'bandpass' });
+    const bubbles = Math.max(3, Math.floor(duration * 9));
+    for (let i = 0; i < bubbles; i++) {
+      setTimeout(() => {
+        const f = pitch * (0.78 + (i / bubbles) * 0.55 + Math.random() * 0.25);
+        this.playTone(pos, { freq: f, slideTo: f * 1.55, duration: 0.08, volume: volume * 0.35, type: 'sine' });
+      }, i * (duration * 1000 / bubbles));
+    }
+  }
+
+  /** Wet sponge / cloth scrubbing sound */
+  playScrub(pos, { wet = true, volume = 0.28 } = {}) {
+    this.playNoiseBurst(pos, { freq: wet ? 1450 : 2100, Q: wet ? 2.4 : 1.5, duration: 0.19, volume, filterType: 'bandpass' });
+    setTimeout(() => this.playNoiseBurst(pos, { freq: wet ? 1680 : 2300, Q: 2.2, duration: 0.17, volume: volume * 0.85, filterType: 'bandpass' }), 180);
+  }
+
+  /** Sharp pressurized steam burst (steam iron, hot kettle, radiator valve) */
+  playSteamBurst(pos, { duration = 0.55, volume = 0.32 } = {}) {
+    this.playNoiseBurst(pos, { freq: 3400, Q: 0.9, duration, volume, filterType: 'highpass' });
+  }
+
+  /** Crisp glass / ceramic / teaspoon clink */
+  playGlassClink(pos, { pitch = 2150, volume = 0.22 } = {}) {
+    this.playTone(pos, { freq: pitch, duration: 0.32, volume, type: 'sine' });
+    this.playTone(pos, { freq: pitch * 1.62, duration: 0.18, volume: volume * 0.45, type: 'sine' });
+  }
+
+  /** Crisp paper page flip / towel tear / origami fold */
+  playPaperRustle(pos, { volume = 0.24 } = {}) {
+    this.playNoiseBurst(pos, { freq: 2600, Q: 1.1, duration: 0.18, volume, filterType: 'bandpass' });
+  }
+
+  /** Mechanical clock escapement tick-tock */
+  playClockTick(pos, { loud = false, tock = false } = {}) {
+    this.playClick(pos, { pitch: tock ? 1420 : 1780, volume: loud ? 0.18 : 0.09 });
+  }
+
+  /** Metallic kitchen timer / mantel clock bell ring */
+  playBellRing(pos, { pitch = 1920, duration = 1.25, volume = 0.28 } = {}) {
+    this.playTone(pos, { freq: pitch, duration, volume, type: 'sine' });
+    this.playTone(pos, { freq: pitch * 2.01, duration: duration * 0.65, volume: volume * 0.4, type: 'sine' });
+    this.playTone(pos, { freq: pitch * 2.98, duration: duration * 0.4, volume: volume * 0.22, type: 'sine' });
+  }
+
+  /** Sharp knife chop on wooden cutting board */
+  playKnifeChop(pos, { volume = 0.30 } = {}) {
+    this.playImpact(pos, 1.8, 'wood');
+    this.playNoiseBurst(pos, { freq: 2800, Q: 2.0, duration: 0.08, volume: volume * 0.6, filterType: 'bandpass' });
+  }
+
+  /** Trigger spray bottle mist burst */
+  playSpray(pos, { volume = 0.28 } = {}) {
+    this.playClick(pos, { pitch: 1350, volume: volume * 0.55 });
+    this.playNoiseBurst(pos, { freq: 4200, Q: 0.9, duration: 0.16, volume, filterType: 'highpass' });
+  }
+
+  /** Wooden drawer / cabinet door / appliance latch thud */
+  playDoorThud(pos, { pitch = 190, volume = 0.28 } = {}) {
+    this.playTone(pos, { freq: pitch, slideTo: pitch * 0.55, duration: 0.14, volume, type: 'triangle' });
+    this.playNoiseBurst(pos, { freq: 520, Q: 1.0, duration: 0.09, volume: volume * 0.5, filterType: 'lowpass' });
+  }
+
+  /** Water splash impact */
+  playWaterSplash(pos, { intensity = 0.7 } = {}) {
+    const v = Math.min(0.45, Math.max(0.08, intensity * 0.36));
+    this.playNoiseBurst(pos, { freq: 1150, Q: 0.85, duration: 0.34, volume: v, filterType: 'bandpass' });
+    this.playWaterDrip(pos, v * 0.65);
+  }
+
+  /** Crisp wall electrical rocker / GFCI switch snap */
+  playSwitchSnap(pos, { heavy = false } = {}) {
+    this.playClick(pos, { pitch: heavy ? 640 : 1280, volume: heavy ? 0.32 : 0.22 });
+    setTimeout(() => this.playClick(pos, { pitch: heavy ? 420 : 960, volume: heavy ? 0.24 : 0.16 }), 28);
+  }
 }

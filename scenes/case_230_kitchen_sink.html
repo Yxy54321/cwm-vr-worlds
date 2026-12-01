@@ -27,8 +27,12 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
-import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=3';
+import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js?v=4';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=4';
+import { installKitchenRounds1To5 } from './modules/kitchen_rounds_1_5.js?v=1';
+import { installKitchenRounds6To10 } from './modules/kitchen_rounds_6_10.js?v=1';
+import { installKitchenRounds11To15 } from './modules/kitchen_rounds_11_15.js?v=1';
+import { applyKitchenPhotorealUpgrade } from './modules/kitchen_photoreal_upgrade.js?v=1';
 
 // ============================================================================
 // 1. RENDERER, SCENE, HIGH-CONTRAST REAL KITCHEN IBL (LOOP 1 PHOTOREALISM)
@@ -1294,8 +1298,11 @@ harness.registerAction('combo_water_plant_and_retract', {
   }
 });
 
+const extResetCallbacks = [];
+const extTickCallbacks = [];
 harness.setResetHandler(() => {
   if (typeof vrRig !== 'undefined') vrRig.resetAllMovables();
+  for (const fn of extResetCallbacks) fn();
   plateGroup.visible = false;
   waterSurface.visible = false;
   streamMesh.visible = false;
@@ -1356,26 +1363,50 @@ harness.onStateChange((st, diff) => {
 });
 
 harness.mountHUD({
-  hints: 'Try Twist-Locking Hand Soap then Pumping, or aiming Sprayer at Plant before pulling wand out — preconditions block unphysical states!'
+  hints: '15 Incremental Realism Rounds Active! Click any prop directly, Shift+Drag to toss/pour, or press H to hide HUD.'
 });
 
-// Direct 3D Click Interaction
+// Install 15 Incremental Realism Rounds (R1–R15) for Kitchen Sink!
+const kitchenCtx = {
+  THREE, scene, camera, renderer, harness, vrRig,
+  refs: {
+    counterGroup, counterSlab, counterMat, splashStrip, backWall, sinkGroup, sinkSteelMat,
+    faucetRoot, faucetSteelMat, drainGroup, strainerGroup, plateGroup, greaseMat,
+    dishSoapGroup, handSoapGroup, plantGroup, waterSurface, keyLight: null, rimLight: null
+  },
+  onTick: (fn) => extTickCallbacks.push(fn),
+  onReset: (fn) => extResetCallbacks.push(fn)
+};
+installKitchenRounds1To5(kitchenCtx);
+installKitchenRounds6To10(kitchenCtx);
+installKitchenRounds11To15(kitchenCtx);
+harness.refreshHUD();
+vrRig.rebuildVRMenu();
+
+// Direct 3D Click Interaction (covers ALL original + 15-round entities!)
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (e.shiftKey) return;
   if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects([faucetRoot, drainGroup, strainerGroup, dishSoapGroup, handSoapGroup, plantGroup], true);
+  const clickableRoots = [];
+  for (const ent of harness.entities.values()) {
+    if (ent.object3D && ent.object3D.visible && ent.category !== 'surface') clickableRoots.push(ent.object3D);
+  }
+  const hits = raycaster.intersectObjects(clickableRoots, true);
   if (!hits.length) return;
   const hit = hits[0].object;
   if (hit.userData.part === 'spray_switch') { harness.performAction('faucet_spray_mode'); return; }
   let obj = hit;
   while (obj && !obj.userData.entityId) obj = obj.parent;
   const id = obj?.userData?.entityId;
+  const extHandler = vrRig.entityInteractHandlers.get(id);
+  if (extHandler) { extHandler(hit); return; }
   if (id === 'faucet') harness.performAction('faucet_flow_cycle');
   else if (id === 'sink_drain') harness.performAction('drain_toggle_stopper');
   else if (id === 'strainer_basket') harness.performAction('strainer_slide');
@@ -1398,6 +1429,11 @@ scene.add(keyLight);
 const rimLight = new THREE.PointLight('#e4f0ff', 0.9, 3.6);
 rimLight.position.set(-0.75, 0.72, 0.35);
 scene.add(rimLight);
+
+// Cinema-Grade Photorealistic Look-Dev & Architectural Environment Upgrade
+kitchenCtx.refs.keyLight = keyLight;
+kitchenCtx.refs.rimLight = rimLight;
+applyKitchenPhotorealUpgrade(kitchenCtx);
 
 // ============================================================================
 // 11. SUB-LOOP 2P: CONTINUOUS PRE -> DURING -> POST PHYSICS ODE SOLVER
@@ -1688,6 +1724,7 @@ function animate() {
     freq: 3800 + Math.sin(t * 4) * 350
   });
 
+  for (const fn of extTickCallbacks) fn(dt, t);
   vrRig.update(dt);
   if (!renderer.xr.isPresenting) controls.update();
   renderer.render(scene, camera);
