@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { SpatialAudioEngine } from './spatial_audio.js';
+import { SpatialAudioEngine } from './spatial_audio.js?v=2';
 
 /**
  * CWM-Harness Universal Meta Quest WebXR & 6-DoF Movable Object Physics Rig

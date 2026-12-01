@@ -35,12 +35,15 @@ export class SpatialAudioEngine {
   }
 
   _bindUnlockGestures() {
-    const unlock = () => this.unlock();
+    const unlock = (e) => {
+      if (e && this._btn && (e.target === this._btn || this._btn.contains(e.target))) return;
+      this.unlock();
+    };
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
     window.addEventListener('click', unlock, { passive: true });
     if (this.renderer?.xr) {
-      this.renderer.xr.addEventListener('sessionstart', unlock);
+      this.renderer.xr.addEventListener('sessionstart', () => this.unlock());
     }
   }
 
@@ -85,7 +88,8 @@ export class SpatialAudioEngine {
       cursor: 'pointer', backdropFilter: 'blur(8px)'
     });
     btn.textContent = '3D Audio: Tap to Enable';
-    btn.onclick = () => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
       if (!this.unlocked) { this.unlock(); return; }
       this.setMuted(!this.muted);
     };
