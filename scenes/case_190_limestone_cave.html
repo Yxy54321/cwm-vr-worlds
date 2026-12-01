@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=2';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=3';
 
 // ============================================================================
 // 1. RENDERER, SCENE & DAMP CAVE IBL (LOOP 1 PHOTOREALISM)
@@ -880,6 +880,28 @@ const vrRig = new UniversalVRRig({
   }
 });
 
+// 3D HRTF Spatial Audio Soundscape for Limestone Cave Exploration
+vrRig.audio.registerContinuousLoop('cave_ambience', { filterType: 'lowpass', freq: 185, Q: 1.1, pos: [0.0, 1.2, -7.0], refDistance: 4.0 });
+vrRig.audio.registerContinuousLoop('cavern_stream', { filterType: 'bandpass', freq: 1050, Q: 0.9, pos: [0.18, 0.1, -15.8], refDistance: 1.8 });
+vrRig.audio.registerContinuousLoop('crystal_shimmer', { type: 'harmonic_pad', freq: 528, pos: [-2.35, 1.2, -15.6], refDistance: 2.0 });
+harness.onStateChange((st, diff) => {
+  if ('flashlight_mode' in diff || 'flashlight_focus' in diff) vrRig.audio.playClick(flashlightGroup.position, { pitch: 1620, volume: 0.24 });
+  if ('wall_stress' in diff && !st.wall_crumbled) vrRig.audio.playImpact([0, 1.0, -9.8], 2.4, 'rock');
+  if ('wall_crumbled' in diff && st.wall_crumbled) {
+    vrRig.audio.playNoiseBurst([0, 0.8, -9.8], { freq: 240, Q: 0.8, duration: 1.35, volume: 0.65, filterType: 'lowpass' });
+    for (let k = 0; k < 5; k++) setTimeout(() => vrRig.audio.playImpact([(Math.random()-0.5)*1.2, 0.2, -9.2 + Math.random()], 3.2, 'rock'), k * 140);
+  }
+  if ('bats_disturbed' in diff && st.bats_disturbed) {
+    for (let k = 0; k < 6; k++) {
+      setTimeout(() => vrRig.audio.playTone([(Math.random()-0.5)*1.5, 1.5, -7.5 - k * 1.4], { freq: 3800 + Math.random()*1200, slideTo: 2400, duration: 0.08, volume: 0.16, type: 'sine' }), k * 160);
+    }
+  }
+  if ('crystal_resonance' in diff && st.crystal_resonance > 0.8) {
+    vrRig.audio.playTone(crystalWallGroup.position, { freq: 1056, duration: 1.2, volume: 0.26, type: 'sine' });
+    vrRig.audio.playTone(crystalWallGroup.position, { freq: 1584, duration: 0.95, volume: 0.14, type: 'sine' });
+  }
+});
+
 harness.mountHUD({
   hints: 'Try: Squeeze into Cavern BEFORE crumbling wall, or Shine Beam BEFORE holding flashlight — preconditions enforce physics!'
 });
@@ -1082,8 +1104,22 @@ function animate() {
     if (d.age >= d.life) { d.active = false; d.mesh.visible = false; continue; }
     d.vel.y -= 9.81 * dt;
     d.mesh.position.addScaledVector(d.vel, dt);
-    if (d.mesh.position.y < 0.03) { d.mesh.position.y = 0.03; d.vel.y *= -0.25; d.vel.x *= 0.6; d.vel.z *= 0.6; }
+    if (d.mesh.position.y < 0.03) {
+      if (Math.abs(d.vel.y) > 1.2 && Math.random() < 0.35) vrRig.audio.playWaterDrip(d.mesh.position, 0.18);
+      d.mesh.position.y = 0.03; d.vel.y *= -0.25; d.vel.x *= 0.6; d.vel.z *= 0.6;
+    }
   }
+
+  // Continuous 3D Spatial Cave Airflow, Cavern Stream & Crystal Refraction Shimmer!
+  vrRig.audio.updateLoop('cave_ambience', { volume: 0.11, freq: 165 + Math.sin(t * 0.7) * 30 });
+  vrRig.audio.updateLoop('cavern_stream', {
+    volume: Math.min(0.42, (st.stream_advance_m / 9.5) * 0.38),
+    freq: 920 + Math.sin(t * 5.2) * 140
+  });
+  vrRig.audio.updateLoop('crystal_shimmer', {
+    volume: Math.min(0.18, st.crystal_refraction_power * 0.10 + st.crystal_resonance * 0.12),
+    freq: 528 + Math.sin(t * 2.4) * 6
+  });
 
   vrRig.update(dt);
   if (!renderer.xr.isPresenting) controls.update();

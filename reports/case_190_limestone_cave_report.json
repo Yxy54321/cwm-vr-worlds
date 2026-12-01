@@ -3,7 +3,7 @@
   "title": "WBench Case 190 \u00b7 Limestone Cave Exploration",
   "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/case_190_limestone_cave.spec.json",
   "spec_sha256": "171aa9e7303ceec73601073b31d15cf6542fff1e726d1027002a2055aa1e3839",
-  "timestamp_utc": "2026-12-01T14:56:10.137770+00:00",
+  "timestamp_utc": "2026-12-01T15:56:57.715743+00:00",
   "overall_passed": true,
   "gate1_spec_and_graph": {
     "passed": true,

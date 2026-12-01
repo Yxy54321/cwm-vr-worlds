@@ -3,7 +3,7 @@
 - **Title**: Blind Test · Multi-Region Laundry Room & Washing Machine
 - **Overall Pipeline Gate**: **PASS**
 - **Spec SHA-256**: `4f1c26a90351d435...`
-- **Generated (UTC)**: `2026-12-01T14:56:10.000361+00:00`
+- **Generated (UTC)**: `2026-12-01T15:56:57.592251+00:00`
 - **MuJoCo Engine**: `v3.16.0` (`/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/blind_test_laundry_room.xml`)
 
 ## Gate Summary

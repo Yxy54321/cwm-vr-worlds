@@ -3,7 +3,7 @@
   "title": "WBench Case 270 \u00b7 Cozy Study Room",
   "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/case_270_study.spec.json",
   "spec_sha256": "0bc7e7cff855a515b53899811c90913b1326ca088cec87ad87a0694c5e5b2283",
-  "timestamp_utc": "2026-12-01T14:56:10.406292+00:00",
+  "timestamp_utc": "2026-12-01T15:56:57.983600+00:00",
   "overall_passed": true,
   "gate1_spec_and_graph": {
     "passed": true,

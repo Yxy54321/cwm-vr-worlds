@@ -30,7 +30,7 @@ import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { WorldHarnessSDK } from '../harness/world_sdk.js';
 import { GeometryCraft, MaterialCraft, createStudioIBL, autoMountContactShadows } from '../harness/asset_craft.js';
 import { SpringDamper1D, ContainerFluidODE, RotationalDrumODE, MuJoCoTrajectoryPlayer } from '../harness/physics_kernel.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=2';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=3';
 
 // ============================================================================
 // 1. RENDERER, SCENE & UNIVERSAL UTILITY-ROOM IBL (ZERO CUSTOM SHADER HACKS!)
@@ -708,6 +708,22 @@ const vrRig = new UniversalVRRig({
   }
 });
 
+// 3D HRTF Spatial Audio Soundscape for Laundry Room & Front-Load Washer
+vrRig.audio.registerContinuousLoop('drum_motor', { type: 'osc_motor', freq: 72, pos: [0.0, 0.43, -0.14], refDistance: 0.75 });
+vrRig.audio.registerContinuousLoop('drum_slosh', { filterType: 'bandpass', freq: 540, Q: 1.4, pos: [0.0, 0.42, 0.0], refDistance: 0.65 });
+harness.onStateChange((st, diff) => {
+  if ('door_open' in diff) vrRig.audio.playImpact([0.0, 0.43, 0.08], 1.8, 'glass');
+  if ('door_locked' in diff) vrRig.audio.playClick([0.16, 0.43, 0.08], { pitch: st.door_locked ? 680 : 940, volume: 0.32 });
+  if ('drawer_open' in diff) vrRig.audio.playNoiseBurst([-0.20, 0.78, 0.10], { freq: 900, Q: 1.8, duration: 0.20, volume: 0.22 });
+  if ('program_mode' in diff) vrRig.audio.playClick([0.03, 0.775, 0.07], { pitch: 1480, volume: 0.22 });
+  if ('detergent_doses_drawer' in diff && diff.detergent_doses_drawer.to > diff.detergent_doses_drawer.from) {
+    vrRig.audio.playNoiseBurst([-0.20, 0.82, 0.14], { freq: 620, Q: 2.6, duration: 0.42, volume: 0.30 });
+  }
+  if ('washer_status' in diff && st.washer_status === 'done') {
+    vrRig.audio.playChimeSequence([0.15, 0.78, 0.07], [523.25, 659.25, 783.99, 1046.5], 0.14);
+  }
+});
+
 harness.mountHUD({
   hints: 'Try: Click "START Wash Cycle" before loading clothes/detergent, OR click "Door: Open" while washing — strict interlock blocks!'
 });
@@ -866,6 +882,16 @@ function animate() {
   }
   if (!vrRig.isEntityManuallyMoved('garment_01')) updateGarmentPose(g1, st.garment_01_loc, g1ShelfPos, 0);
   if (!vrRig.isEntityManuallyMoved('garment_02')) updateGarmentPose(g2, st.garment_02_loc, g2ShelfPos, 1);
+
+  // Continuous 3D Spatial Washer Motor Turbine & Water Slosh Audio!
+  vrRig.audio.updateLoop('drum_motor', {
+    volume: st.drum_rpm > 2 ? Math.min(0.24, 0.05 + (st.drum_rpm / 1200) * 0.20) : 0.0,
+    freq: 65 + st.drum_rpm * 0.42
+  });
+  vrRig.audio.updateLoop('drum_slosh', {
+    volume: (fluidOut.level > 0.005 || inflow > 0.1) ? (inflow > 0.1 ? 0.26 : 0.16 * (0.6 + 0.4 * Math.abs(Math.sin(rotOut.angleRad)))) : 0.0,
+    freq: inflow > 0.1 ? 1400 : (460 + Math.abs(Math.sin(rotOut.angleRad)) * 340)
+  });
 
   vrRig.update(dt);
   updateLedScreen(st);

@@ -3,7 +3,7 @@
 - **Title**: WBench Case 190 · Limestone Cave Exploration
 - **Overall Pipeline Gate**: **PASS**
 - **Spec SHA-256**: `171aa9e7303ceec7...`
-- **Generated (UTC)**: `2026-12-01T14:56:10.137770+00:00`
+- **Generated (UTC)**: `2026-12-01T15:56:57.715743+00:00`
 - **MuJoCo Engine**: `v3.16.0` (`/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_190_limestone_cave.xml`)
 
 ## Gate Summary

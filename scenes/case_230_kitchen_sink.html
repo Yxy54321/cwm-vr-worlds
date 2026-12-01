@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=2';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=3';
 
 // ============================================================================
 // 1. RENDERER, SCENE, HIGH-CONTRAST REAL KITCHEN IBL (LOOP 1 PHOTOREALISM)
@@ -1342,6 +1342,19 @@ const vrRig = new UniversalVRRig({
   }
 });
 
+// 3D HRTF Spatial Audio Soundscape for Modern Kitchen Sink
+vrRig.audio.registerContinuousLoop('water_stream', { filterType: 'bandpass', freq: 1450, Q: 0.9, pos: [0.01, -0.12, 0.04], refDistance: 0.55 });
+vrRig.audio.registerContinuousLoop('drain_vortex', { filterType: 'bandpass', freq: 380, Q: 3.4, pos: [0.01, -0.19, 0.045], refDistance: 0.50 });
+vrRig.audio.registerContinuousLoop('hot_steam', { filterType: 'highpass', freq: 3600, Q: 1.2, pos: [0.01, -0.02, 0.04], refDistance: 0.55 });
+harness.onStateChange((st, diff) => {
+  if ('faucet_flow_target' in diff || 'spray_mode' in diff) vrRig.audio.playClick(faucetRoot.position, { pitch: 1180, volume: 0.22 });
+  if ('drain_open' in diff || 'drain_basket_in' in diff) vrRig.audio.playImpact(drainGroup.position, 1.4, 'metal');
+  if ('soap_concentration' in diff && diff.soap_concentration.to > diff.soap_concentration.from) {
+    vrRig.audio.playNoiseBurst(dishSoapGroup.position, { freq: 920, Q: 2.2, duration: 0.16, volume: 0.26 });
+  }
+  if ('strainer_x_m' in diff) vrRig.audio.playNoiseBurst(strainerGroup.position, { freq: 2200, Q: 3.0, duration: 0.18, volume: 0.18 });
+});
+
 harness.mountHUD({
   hints: 'Try Twist-Locking Hand Soap then Pumping, or aiming Sprayer at Plant before pulling wand out — preconditions block unphysical states!'
 });
@@ -1658,6 +1671,22 @@ function animate() {
     sp.sprite.scale.setScalar(0.06 + u * 0.18);
     sp.sprite.material.opacity = Math.sin(u * Math.PI) * 0.34;
   }
+
+  // Continuous 3D Spatial Water Flow, Spray, Drain Vortex & Hot Steam Audio!
+  vrRig.audio.updateLoop('water_stream', {
+    volume: flow * (st.spray_mode === 'spray' ? 0.36 : 0.28),
+    freq: (st.spray_mode === 'spray' ? 2550 : 1250) + st.water_level_m * 3200 + Math.sin(t * 9) * 65,
+    Q: st.spray_mode === 'spray' ? 0.65 : 1.15,
+    pos: [nozzleWorldPos.x, hitY, nozzleWorldPos.z]
+  });
+  vrRig.audio.updateLoop('drain_vortex', {
+    volume: (st.drain_open && st.water_level_m > 0.004) ? Math.min(0.32, st.water_level_m * 2.8) : 0.0,
+    freq: 310 + Math.sin(t * 7.5) * 95 + st.water_level_m * 600
+  });
+  vrRig.audio.updateLoop('hot_steam', {
+    volume: hotSteamActive ? 0.075 : 0.0,
+    freq: 3800 + Math.sin(t * 4) * 350
+  });
 
   vrRig.update(dt);
   if (!renderer.xr.isPresenting) controls.update();

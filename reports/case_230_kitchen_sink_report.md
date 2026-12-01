@@ -3,7 +3,7 @@
 - **Title**: WBench Case 230 · Modern Kitchen Sink
 - **Overall Pipeline Gate**: **PASS**
 - **Spec SHA-256**: `b7f48321aee4c14a...`
-- **Generated (UTC)**: `2026-12-01T14:56:10.274794+00:00`
+- **Generated (UTC)**: `2026-12-01T15:56:57.852901+00:00`
 - **MuJoCo Engine**: `v3.16.0` (`/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_230_kitchen_sink.xml`)
 
 ## Gate Summary

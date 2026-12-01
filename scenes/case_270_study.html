@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=2';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=3';
 
 // ============================================================================
 // 1. RENDERER, SCENE & COZY NIGHT STUDY IBL (LOOP 1 PHOTOREALISM)
@@ -1027,6 +1027,19 @@ const vrRig = new UniversalVRRig({
   }
 });
 
+// 3D HRTF Spatial Audio Soundscape for Cozy Study Room
+vrRig.audio.registerContinuousLoop('candle_fire', { filterType: 'bandpass', freq: 620, Q: 1.8, pos: [0.37, 0.18, 0.02], refDistance: 0.45 });
+vrRig.audio.registerContinuousLoop('window_wind', { filterType: 'bandpass', freq: 340, Q: 2.6, pos: [0.0, 0.55, -0.58], refDistance: 1.1 });
+harness.onStateChange((st, diff) => {
+  if ('lamp_switch' in diff) vrRig.audio.playClick(lampGroup.position, { pitch: 1350, volume: 0.24 });
+  if ('grid_power' in diff) vrRig.audio.playImpact([-0.9, 0.4, -0.5], 2.2, 'metal');
+  if ('match_state' in diff && st.match_state === 'lit') vrRig.audio.playNoiseBurst(matchboxGroup.position, { freq: 3400, Q: 2.0, duration: 0.22, volume: 0.42 });
+  if ('candle_lit' in diff && !st.candle_lit) vrRig.audio.playNoiseBurst(candleGroup.position, { freq: 720, Q: 1.2, duration: 0.35, volume: 0.32 });
+  if ('top_book_open' in diff) vrRig.audio.playImpact(bookStackGroup.position, 1.0, 'paper');
+  if ('laptop_open' in diff) vrRig.audio.playClick(laptopGroup.position, { pitch: 640, volume: 0.18 });
+  if ('window_sash_open' in diff) vrRig.audio.playNoiseBurst([0, 0.45, -0.55], { freq: 360, Q: 1.4, duration: 0.32, volume: 0.24 });
+});
+
 harness.mountHUD({
   hints: 'Try: Close Matchbox Tray then Strike Match, OR trigger Wind Gust while Window is closed — preconditions enforce physics!'
 });
@@ -1213,6 +1226,17 @@ function animate() {
       p.mesh.material.opacity = Math.sin((p.age / p.life) * Math.PI) * 0.36;
     }
   }
+
+  // Continuous 3D Spatial Audio Updates (Candle flame follows your Quest hand!)
+  vrRig.audio.updateLoop('candle_fire', {
+    volume: st.candle_lit ? (0.14 + 0.05 * Math.sin(t * 19) + st.wind_draft_mps * 0.08) : (st.match_state === 'lit' ? 0.10 : 0.0),
+    freq: 520 + st.wind_draft_mps * 260 + Math.sin(t * 13) * 90,
+    pos: st.candle_lit ? [candleGroup.position.x, candleGroup.position.y + 0.18, candleGroup.position.z] : activeMatch.position
+  });
+  vrRig.audio.updateLoop('window_wind', {
+    volume: Math.min(0.45, st.wind_draft_mps * 0.22),
+    freq: 260 + st.wind_draft_mps * 240 + Math.sin(t * 2.1) * 45
+  });
 
   vrRig.update(dt);
   if (!renderer.xr.isPresenting) controls.update();

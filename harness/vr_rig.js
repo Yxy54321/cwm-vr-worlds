@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three/three.module.min.js';
+import { SpatialAudioEngine } from './spatial_audio.js';
 
 /**
  * CWM-Harness Universal Meta Quest WebXR & 6-DoF Movable Object Physics Rig
@@ -44,6 +45,9 @@ export class UniversalVRRig {
     this.onGrabStart = onGrabStart;
     this.onGrabRelease = onGrabRelease;
     this.vrActions = vrActions;
+
+    // Universal 3D HRTF Spatial Audio Engine (auto-synced to Quest 6-DoF head pose!)
+    this.audio = new SpatialAudioEngine({ renderer: this.renderer, camera: this.camera });
 
     // Enable WebXR on renderer (with foveation for silky 72-90 FPS on Meta Quest!)
     this.renderer.xr.enabled = true;
@@ -304,6 +308,8 @@ export class UniversalVRRig {
     this.harness.setEntitySupport(targetM.id, null);
     ctrlState.grabbed = targetM;
     ctrlState.grabbedViaTrigger = viaTrigger;
+    this.audio.unlock();
+    this.audio.playClick(targetM.object3D.position, { pitch: 520, volume: 0.16 });
     if (this.onGrabStart) this.onGrabStart(targetM.id, targetM.object3D);
     return true;
   }
@@ -331,10 +337,12 @@ export class UniversalVRRig {
   }
 
   _onTriggerPress(ctrlState) {
+    this.audio.unlock();
     const res = this._raycastFromController(ctrlState);
     if (!res) return;
 
     if (res.kind === 'vr_button') {
+      this.audio.playClick(res.hit.point, { pitch: 1120, volume: 0.22 });
       const btn = res.button;
       if (btn.type === 'action') {
         this.harness.performAction(btn.actionId);
@@ -404,13 +412,16 @@ export class UniversalVRRig {
       const bottomY = m.object3D.position.y - m.baseOffsetY;
       const surf = this._findSupportSurfaceAt(m.object3D.position.x, m.object3D.position.z, bottomY + Math.max(0, -m.vel.y * dt + 0.04));
       if (bottomY <= surf.y) {
+        const impactSpd = Math.abs(m.vel.y);
         m.object3D.position.y = surf.y + m.baseOffsetY;
         const e = Math.min(m.restitution, surf.restitution ?? 0.24);
         const mu = Math.max(0.45, Math.min(0.92, (m.friction + (surf.friction ?? 0.6)) * 0.5));
 
-        if (Math.abs(m.vel.y) > 0.28) {
+        if (impactSpd > 0.28) {
+          this.audio.playImpact(m.object3D.position, impactSpd, m.ent?.physics?.material || 'generic');
           m.vel.y *= -e;
         } else {
+          if (impactSpd > 0.08) this.audio.playImpact(m.object3D.position, impactSpd * 0.6, m.ent?.physics?.material || 'generic');
           m.vel.y = 0;
         }
         // Horizontal Coulomb friction damping
@@ -615,6 +626,7 @@ export class UniversalVRRig {
         if (supported) {
           btn.textContent = 'ENTER VR (Meta Quest)';
           btn.onclick = async () => {
+            this.audio.unlock();
             if (!currentSession) {
               try {
                 btn.textContent = 'Starting VR...';
@@ -814,6 +826,9 @@ export class UniversalVRRig {
 
     // 2. Step ballistic gravity, bounce & friction for all released movable props!
     this._stepMovablePhysics(dt);
+
+    // 3. Synchronize HRTF 3D Spatial Audio Listener with live Quest 6-DoF head pose!
+    this.audio.updateListener();
   }
 
   _exposeVRAPI() {
