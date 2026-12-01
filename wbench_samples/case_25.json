@@ -1,0 +1,89 @@
+{
+  "id": "25",
+  "environment_prompt": "A seaside stone promenade on a late afternoon. Wide beige stone tiles pave the walkway. A metal railing runs along the left side overlooking the turquoise ocean. Palm trees line the promenade in the distance. A blue-topped ornamental cast-iron lamp post stands to the right of the path. Strong warm sunlight from the left casts long shadows across the tiles. The atmosphere is warm and coastal. Further ahead along the promenade, a row of colourful beach cabanas with striped awnings lines the right side of the walkway. Past the lamp post, a wooden ice-cream vendor cart with a large parasol sits at the path's edge. Behind the initial viewpoint, the promenade curves gently to the right where a stone seating area with a low wall overlooks the surf below. A few seagulls perch on the metal railing in the distance.",
+  "character_prompt": "A young skateboarder in a white t-shirt, dark blue denim shorts, and orange sneakers, holding a skateboard under his left arm. Walks forward with a casual, loose-limbed stride.",
+  "perspective_prompt": "Third-person view from directly behind the skateboarder at a mid-height angle, following him as the central subject walking along the seaside promenade.",
+  "settings": {
+    "scene": {
+      "environment": "outdoor",
+      "attribute": "realistic",
+      "name": "seaside_promenade",
+      "category": "Nature"
+    },
+    "perspective": "third_person",
+    "subject": {
+      "type": "human",
+      "desc": "a young skateboarder in a white t-shirt, dark blue denim shorts, and orange sneakers, holding a skateboard under his left arm",
+      "movement": null
+    },
+    "tracking_object": {
+      "desc": "blue-topped ornamental cast-iron lamp post to the right of the promenade",
+      "point": null
+    },
+    "initial_image": "images/case_25.jpg",
+    "style_new": "photorealistic",
+    "subject_mask": "masks/case_25_mask.png"
+  },
+  "interactions": [
+    {
+      "turn": 1,
+      "type": "navigation",
+      "action": "W"
+    },
+    {
+      "turn": 2,
+      "type": "navigation",
+      "action": "W"
+    },
+    {
+      "turn": 3,
+      "type": "navigation",
+      "action": "S"
+    },
+    {
+      "turn": 4,
+      "type": "navigation",
+      "action": "S"
+    }
+  ],
+  "nav_cate": "roundtrip",
+  "scene_adherence": {
+    "visible_part": "A seaside stone promenade on a late afternoon. Wide beige stone tiles pave the walkway. A metal railing runs along the left side overlooking the turquoise ocean. Palm trees line the promenade in the distance. A blue-topped ornamental cast-iron lamp post stands to the right of the path. Strong warm sunlight from the left casts long shadows across the tiles. The atmosphere is warm and coastal.",
+    "offscreen_part": "Further ahead along the promenade, a row of colourful beach cabanas with striped awnings lines the right side of the walkway. Past the lamp post, a wooden ice-cream vendor cart with a large parasol sits at the path's edge. Behind the initial viewpoint, the promenade curves gently to the right where a stone seating area with a low wall overlooks the surf below. A few seagulls perch on the metal railing in the distance.",
+    "visible_count": 7,
+    "offscreen_count": 4
+  },
+  "subject_adherence": {
+    "appearance_part": "A young skateboarder wears a white t-shirt, dark blue denim shorts, and orange sneakers, and holds a skateboard under his left arm.",
+    "action_part": "The young skateboarder walks forward with a casual, loose-limbed stride."
+  },
+  "causal_fidelity": {
+    "dims": [
+      "fluid_dynamics",
+      "collision",
+      "reflection",
+      "human_physics"
+    ]
+  },
+  "metric_list": [
+    "aesthetic_quality",
+    "imaging_quality",
+    "temporal_flickering",
+    "dynamic_degree",
+    "motion_smoothness",
+    "hpsv3_quality",
+    "background_consistency",
+    "segment_continuity",
+    "geometric_consistency",
+    "photometric_consistency",
+    "visual_plausibility",
+    "perspective_consistency",
+    "subject_consistency",
+    "navigation_trajectory",
+    "spatial_consistency",
+    "gated_spatial_consistency",
+    "scene_adherence",
+    "subject_adherence",
+    "causal_fidelity"
+  ]
+}

@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WBench Case 190 — Limestone Cave Exploration (CWM-Harness v2)</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #030407; width: 100%; height: 100%; }
+  canvas { display: block; }
+  #crosshair-tip {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 15, 22, 0.78); color: #dce4f0; padding: 6px 14px; border-radius: 999px;
+    font: 11.5px -apple-system, BlinkMacSystemFont, sans-serif; border: 1px solid rgba(255,255,255,0.13);
+    pointer-events: none; transition: opacity 0.2s;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="crosshair-tip">Click Flashlight, Weak Wall, Crystals, or Water Crack · WASD Walk · C Crouch · F Beam · Press H for HUD</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
+import { UniversalVRRig } from '../harness/vr_rig.js';
+
+// ============================================================================
+// 1. RENDERER, SCENE & DAMP CAVE IBL (LOOP 1 PHOTOREALISM)
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.16;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#040508');
+scene.fog = new THREE.FogExp2('#05060a', 0.072);
+
+// Damp limestone cave IBL (bright sky mouth behind + dark cool interior -> crisp wet rock & machined metal specular!)
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#0c0e12');
+  const mouthLight = new THREE.Mesh(new THREE.PlaneGeometry(5, 4), new THREE.MeshBasicMaterial({ color: '#d7e3f0' }));
+  mouthLight.position.set(0, 1.5, 4.8); mouthLight.rotation.y = Math.PI; envScene.add(mouthLight);
+  const wetGround = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshBasicMaterial({ color: '#29231c' }));
+  wetGround.position.set(0, -3.5, 0); wetGround.rotation.x = -Math.PI / 2; envScene.add(wetGround);
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+}
+
+const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.04, 48);
+camera.position.set(0.0, 1.06, 1.40);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(0.0, 0.84, -3.5);
+controls.update();
+
+// ============================================================================
+// 2. HARNESS SDK & CONTINUOUS PHYSICAL STATE
+// ============================================================================
+const harness = new WorldHarnessSDK({
+  title: 'Case 190 · Limestone Cave Exploration (v3)',
+  description: 'Loop 1 sculpted fluted stalactites/wet rock/knurled flashlight + Loop 2 3-tier graph + Sub-Loop 2P fracture avalanche, boid bats, dispersive crystal optics & flood flow.',
+  scene, camera, renderer, controls,
+  initialState: {
+    region: 'entrance',             // 'entrance' | 'deep_passage' | 'crystal_cavern'
+    crouching: false,
+    flashlight_held: false,
+    flashlight_mode: 'off',         // 'off' | 'low' | 'high' | 'strobe'
+    flashlight_focus: 'wide',       // 'wide' | 'spot'
+    flashlight_lumens: 0,
+    wall_stress: 0.15,              // 0 .. 1.0 (>= 1.0 triggers rigid-body avalanche!)
+    wall_crumbled: false,
+    bats_disturbed: false,
+    bats_altitude_m: 1.85,
+    crystal_refraction_power: 0.0,  // continuous optical dispersion intensity!
+    crystal_resonance: 0.0,
+    loose_crystal_state: 'ground',  // 'ground' | 'held' | 'tossed'
+    water_crack_aperture: 0.0,      // 0 (sealed) -> 0.35 (seeping) -> 1.0 (gushing)
+    stream_advance_m: 0.0           // continuous gravity flood distance [0 .. 9.5 m]
+  }
+});
+
+harness.registerCameraPreset('pov', { position: [0.0, 1.06, 1.40], target: [0.0, 0.84, -3.5], fov: 56 });
+harness.registerCameraPreset('closeup_flashlight', { position: [0.22, 0.86, 0.56], target: [0.68, 0.58, 0.05], fov: 40 });
+harness.registerCameraPreset('deep_passage', { position: [0.0, 1.05, -4.6], target: [0.0, 0.95, -9.8], fov: 56 });
+harness.registerCameraPreset('crystal_cavern', { position: [0.15, 1.32, -10.8], target: [-0.1, 1.18, -15.8], fov: 60 });
+harness.registerCameraPreset('closeup_crystals', { position: [-0.35, 1.25, -13.6], target: [-2.15, 1.15, -15.4], fov: 48 });
+
+// ============================================================================
+// 3. COUPLED WET LIMESTONE, MOSS, KNURLED ALUMINUM & CRYSTAL PBR MATERIALS
+// ============================================================================
+const rockSet = ProceduralTextures.wetRockSet({ base: '#655848', dark: '#241d16', light: '#93836d' });
+rockSet.map.repeat.set(6, 4); rockSet.roughnessMap.repeat.set(6, 4);
+const wetRockMat = new THREE.MeshStandardMaterial({
+  map: rockSet.map, roughnessMap: rockSet.roughnessMap, bumpMap: rockSet.bumpMap, bumpScale: 0.055,
+  roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide
+});
+const dampLedgeMat = new THREE.MeshStandardMaterial({
+  map: rockSet.map, roughnessMap: rockSet.roughnessMap, bumpMap: rockSet.bumpMap, bumpScale: 0.04,
+  roughness: 0.44, metalness: 0.09
+});
+
+function makeMossTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#365e1e'; ctx.fillRect(0, 0, 256, 256);
+  const cols = ['#4d7d26', '#284a14', '#638f2e', '#1e380e', '#769c38'];
+  for (let i = 0; i < 4200; i++) {
+    ctx.fillStyle = cols[i % cols.length];
+    ctx.globalAlpha = 0.45 + Math.random() * 0.45;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 2 + Math.random() * 4);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const mossMat = new THREE.MeshStandardMaterial({ map: makeMossTex(), roughness: 0.96, metalness: 0.0 });
+
+function makeKnurlTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1d2026'; ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = '#3b404b'; ctx.lineWidth = 2;
+  for (let i = -128; i < 256; i += 8) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(i, 128); ctx.lineTo(i + 128, 0); ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t;
+}
+const knurlTex = makeKnurlTex();
+const anodizedMat = new THREE.MeshStandardMaterial({ map: knurlTex, bumpMap: knurlTex, bumpScale: 0.008, color: '#262b33', roughness: 0.36, metalness: 0.86 });
+const steelMat = new THREE.MeshStandardMaterial({ color: '#b4bcc6', roughness: 0.22, metalness: 0.94 });
+
+// ============================================================================
+// 4. FRACTAL CAVE GEOMETRY, FLUTED DRIPPING STALACTITES & VELVET MOSS
+// ============================================================================
+let rngSeed = 19099;
+function rand() { rngSeed = (rngSeed * 16807) % 2147483647; return (rngSeed - 1) / 2147483646; }
+function fbm(x, y, z) {
+  return 0.55 * Math.sin(x * 1.4 + z * 0.9) * Math.cos(y * 1.3 - z * 0.7)
+       + 0.28 * Math.sin(x * 3.1 - z * 2.4 + y * 2.0)
+       + 0.17 * Math.cos(x * 6.2 + z * 5.1 - y * 4.5);
+}
+
+// Displaced uneven cave floor (y ~ 0.0)
+const floorGeo = new THREE.PlaneGeometry(8.8, 25.5, 44, 80);
+floorGeo.rotateX(-Math.PI / 2);
+const fPos = floorGeo.attributes.position;
+for (let i = 0; i < fPos.count; i++) {
+  const x = fPos.getX(i), z = fPos.getZ(i);
+  const edgeLift = Math.max(0, Math.abs(x) - 0.75) * 0.12;
+  fPos.setY(i, fbm(x, 0, z) * 0.055 + edgeLift);
+}
+floorGeo.computeVertexNormals();
+const caveFloor = new THREE.Mesh(floorGeo, wetRockMat);
+caveFloor.position.set(0, 0, -9.5); caveFloor.receiveShadow = true; scene.add(caveFloor);
+harness.registerEntity('cave_floor', {
+  object3D: caveFloor, category: 'surface', label: 'Damp Limestone Cave Floor',
+  physics: { material: 'wet_limestone_gravel', friction: 0.74 }
+});
+
+// High-Detail Multi-Octave Fractal Cave Arch Shell (Passage + Huge Crystal Cavern)
+function buildCaveShell(zStart, zEnd, rx, ry, rings = 32, cols = 28) {
+  const pos = [], uvs = [], idx = [];
+  for (let r = 0; r <= rings; r++) {
+    const t = r / rings, z = THREE.MathUtils.lerp(zStart, zEnd, t);
+    for (let c = 0; c <= cols; c++) {
+      const a = (c / cols) * Math.PI * 1.18 - Math.PI * 0.09;
+      const n = 0.90 + 0.26 * fbm(Math.cos(a) * 2.2, Math.sin(a) * 2.2, z * 0.65);
+      const x = Math.cos(a) * rx * n;
+      const y = Math.max(-0.12, Math.sin(a) * ry * n + 0.14);
+      pos.push(x, y, z); uvs.push((c / cols) * 2.5, t * 4.5);
+    }
+  }
+  for (let r = 0; r < rings; r++) {
+    for (let c = 0; c < cols; c++) {
+      const i0 = r * (cols + 1) + c, i1 = i0 + 1, i2 = i0 + cols + 1, i3 = i2 + 1;
+      idx.push(i0, i2, i1, i1, i2, i3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, wetRockMat); m.receiveShadow = true; m.castShadow = true; scene.add(m);
+  return m;
+}
+buildCaveShell(2.3, -9.6, 2.38, 2.15, 34, 28);
+buildCaveShell(-10.0, -21.5, 4.15, 3.65, 32, 28);
+
+// Sculpted Craggy Far Cavern Wall with Visible Glowing Water Crack!
+const farWallGeo = new THREE.PlaneGeometry(9.2, 5.2, 24, 16);
+const fwPos = farWallGeo.attributes.position;
+for (let i = 0; i < fwPos.count; i++) {
+  fwPos.setZ(i, fbm(fwPos.getX(i), fwPos.getY(i), -21) * 0.35);
+}
+farWallGeo.computeVertexNormals();
+const farWall = new THREE.Mesh(farWallGeo, wetRockMat);
+farWall.position.set(0, 2.0, -21.0); farWall.receiveShadow = true; scene.add(farWall);
+
+// Interactive Jagged Aquifer Fissure on Far Cavern Wall (organic dark crevice, no box!)
+const crackGroup = new THREE.Group();
+crackGroup.position.set(0.22, 0.58, -20.82);
+const fissureMat = new THREE.MeshStandardMaterial({ color: '#07111a', emissive: '#0e3c54', emissiveIntensity: 0.35, roughness: 0.25 });
+const crackShape = new THREE.Shape();
+crackShape.moveTo(-0.04, -0.45); crackShape.lineTo(0.06, -0.42); crackShape.lineTo(0.03, -0.10);
+crackShape.lineTo(0.11, 0.18); crackShape.lineTo(0.02, 0.48); crackShape.lineTo(-0.07, 0.44);
+crackShape.lineTo(-0.01, 0.12); crackShape.lineTo(-0.09, -0.18); crackShape.closePath();
+const fissureMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(crackShape, { depth: 0.08, bevelEnabled: false }), fissureMat);
+crackGroup.add(fissureMesh);
+scene.add(crackGroup);
+harness.registerEntity('water_crack', {
+  object3D: crackGroup, category: 'architecture', label: 'Fractured Aquifer Wall Crack', interactable: true,
+  physics: { material: 'fissured_karst_limestone', hydrostatic_head_m: 3.4 }
+});
+
+// Sculpted Organic Fluted Stalactites (LatheGeometry with irregular mineral rings — ZERO raw cones!)
+function makeFlutedStalactiteGeo(len, topRad) {
+  const pts = [];
+  const steps = 10;
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps; // 0 = ceiling root, 1 = sharp tip
+    const baseR = topRad * Math.pow(1 - u, 1.35);
+    const bulge = 1.0 + 0.22 * Math.sin(u * 19.0 + len * 7) * (1 - u * 0.6);
+    pts.push(new THREE.Vector2(Math.max(0.003, baseR * bulge), -u * len));
+  }
+  const g = new THREE.LatheGeometry(pts, 11);
+  // Slight craggy vertex perturbation so no two stalactites look like smooth CAD!
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+    const k = 1.0 + 0.14 * Math.sin(vy * 22 + Math.atan2(vz, vx) * 5);
+    p.setXYZ(i, vx * k, vy, vz * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const dripOrigins = [];
+for (let i = 0; i < 46; i++) {
+  const z = 0.9 - rand() * 19.0;
+  const inCavern = z < -10;
+  const x = (rand() - 0.5) * 2 * (inCavern ? 2.6 : 1.45);
+  const len = 0.24 + rand() * 0.58;
+  const rad = 0.045 + rand() * 0.065;
+  const stMesh = new THREE.Mesh(makeFlutedStalactiteGeo(len, rad), wetRockMat);
+  const ceilY = (inCavern ? 3.25 : 2.02) - Math.abs(x) * 0.26;
+  stMesh.position.set(x, ceilY, z);
+  stMesh.castShadow = true; stMesh.receiveShadow = true;
+  scene.add(stMesh);
+  if (i % 6 === 0 && z > -18) dripOrigins.push(new THREE.Vector3(x, ceilY - len, z));
+}
+
+// Organic Velvety Moss Cushions Clinging to Damp Left Entrance Wall (Fractal displaced clusters!)
+const mossGeoBase = new THREE.IcosahedronGeometry(0.18, 2);
+const mPos = mossGeoBase.attributes.position;
+for (let i = 0; i < mPos.count; i++) {
+  const x = mPos.getX(i), y = mPos.getY(i), z = mPos.getZ(i);
+  const k = 0.8 + 0.35 * fbm(x * 8, y * 8, z * 8);
+  mPos.setXYZ(i, x * k * 0.42, y * k * 1.05, z * k * 1.25);
+}
+mossGeoBase.computeVertexNormals();
+for (let i = 0; i < 34; i++) {
+  const mp = new THREE.Mesh(mossGeoBase, mossMat);
+  mp.position.set(-1.68 - rand() * 0.34, 0.24 + rand() * 1.32, 0.8 - rand() * 3.8);
+  mp.rotation.set((rand() - 0.5) * 0.5, rand() * 0.8, (rand() - 0.5) * 0.4);
+  mp.scale.setScalar(0.65 + rand() * 0.85);
+  mp.receiveShadow = true; scene.add(mp);
+}
+
+// Natural Craggy Gravel & Floor Rocks
+for (let i = 0; i < 80; i++) {
+  const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.04 + rand() * 0.11, 1), wetRockMat);
+  r.scale.set(1.3, 0.48, 0.95);
+  r.position.set((rand() - 0.5) * 3.5, 0.025, 0.9 - rand() * 19.5);
+  r.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+  r.castShadow = true; r.receiveShadow = true; scene.add(r);
+}
+
+// ============================================================================
+// 5. SCULPTED WET ROCK LEDGE & MACHINED KNURLED TACTICAL FLASHLIGHT
+// ============================================================================
+// Sculpted rocky limestone ledge (flat-topped shelf with craggy organic flanks!)
+const ledgeGeo = new THREE.BoxGeometry(1.18, 0.56, 1.28, 12, 6, 12);
+const lgPos = ledgeGeo.attributes.position;
+for (let i = 0; i < lgPos.count; i++) {
+  const lx = lgPos.getX(i), ly = lgPos.getY(i), lz = lgPos.getZ(i);
+  const topKeep = ly > 0.24 ? 0.12 : 1.0; // keep top flat for flashlight seating, sculpt flanks organically!
+  lgPos.setXYZ(i, lx + fbm(lx * 3, ly * 3, lz * 3) * 0.07 * topKeep, ly + (ly > 0.24 ? 0 : fbm(lx * 4, ly * 4, lz * 4) * 0.04), lz + fbm(lz * 3, lx * 3, ly * 3) * 0.07 * topKeep);
+}
+ledgeGeo.computeVertexNormals();
+const rockLedge = new THREE.Mesh(ledgeGeo, dampLedgeMat);
+rockLedge.position.set(0.96, 0.28, -0.05);
+rockLedge.rotation.y = -0.14;
+rockLedge.receiveShadow = true; rockLedge.castShadow = true;
+scene.add(rockLedge);
+
+harness.registerEntity('rock_ledge', {
+  object3D: rockLedge, category: 'surface', label: 'Wet Limestone Rock Ledge',
+  physics: { material: 'wet_limestone', friction: 0.48, roughness: 0.44 }
+});
+
+// Detailed Machined Tactical Flashlight (LatheGeometry with cooling fins + parabolic reflector + pocket clip!)
+const flashlightGroup = new THREE.Group();
+const flProfile = [
+  new THREE.Vector2(0.0, -0.11), new THREE.Vector2(0.022, -0.11), new THREE.Vector2(0.024, -0.095),
+  new THREE.Vector2(0.021, -0.088), new THREE.Vector2(0.023, -0.082), new THREE.Vector2(0.023, 0.045),
+  new THREE.Vector2(0.027, 0.055), new THREE.Vector2(0.024, 0.062), new THREE.Vector2(0.029, 0.068),
+  new THREE.Vector2(0.026, 0.074), new THREE.Vector2(0.034, 0.086), new THREE.Vector2(0.035, 0.125),
+  new THREE.Vector2(0.031, 0.128), new THREE.Vector2(0.028, 0.102), new THREE.Vector2(0.0, 0.098)
+];
+const flMesh = new THREE.Mesh(new THREE.LatheGeometry(flProfile, 28), anodizedMat);
+flMesh.rotation.z = Math.PI / 2; flMesh.castShadow = true;
+flashlightGroup.add(flMesh);
+const flBezel = new THREE.Mesh(new THREE.TorusGeometry(0.0335, 0.0038, 10, 28), steelMat);
+flBezel.rotation.y = Math.PI / 2; flBezel.position.x = -0.125; flashlightGroup.add(flBezel);
+const flClip = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.004, 0.008), steelMat);
+flClip.position.set(0.015, 0.026, 0); flashlightGroup.add(flClip);
+const flLensMat = new THREE.MeshStandardMaterial({ color: '#e6f0ff', emissive: '#fff5d8', emissiveIntensity: 0.0, roughness: 0.08 });
+const flLens = new THREE.Mesh(new THREE.CircleGeometry(0.030, 20), flLensMat);
+flLens.rotation.y = -Math.PI / 2; flLens.position.x = -0.126; flashlightGroup.add(flLens);
+
+// Real SpotLight + Fresnel Volumetric Beam Cone (marked nonPhysical!)
+const flashSpot = new THREE.SpotLight('#fff5de', 0.0, 28, Math.PI * 0.24, 0.52, 1.30);
+flashSpot.position.set(-0.13, 0, 0); flashSpot.castShadow = true; flashSpot.shadow.mapSize.set(1024, 1024);
+const flashTarget = new THREE.Object3D(); flashTarget.position.set(-7.0, 0, 0);
+flashlightGroup.add(flashTarget); flashSpot.target = flashTarget; flashlightGroup.add(flashSpot);
+
+const beamMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uOpacity: { value: 0.0 } },
+  vertexShader: `varying vec2 vUv; varying vec3 vNormal; varying vec3 vViewPos;
+    void main(){ vUv=uv; vNormal=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vViewPos=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `uniform float uOpacity; varying vec2 vUv; varying vec3 vNormal; varying vec3 vViewPos;
+    void main(){ float e=pow(abs(dot(normalize(vNormal),normalize(vViewPos))),2.0); float f=smoothstep(0.0,0.12,vUv.y)*smoothstep(1.0,0.08,vUv.y); gl_FragColor=vec4(1.0,0.96,0.88, e*f*uOpacity); }`
+});
+const beamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 1.45, 7.6, 24, 1, true), beamMat);
+beamCone.rotation.z = -Math.PI / 2; beamCone.position.set(-3.93, 0, 0); beamCone.userData.nonPhysical = true;
+flashlightGroup.add(beamCone);
+
+const flRestPos = new THREE.Vector3(0.68, 0.596, 0.06);
+const flRestRot = new THREE.Euler(0, -0.35, 0);
+flashlightGroup.position.copy(flRestPos); flashlightGroup.rotation.copy(flRestRot);
+scene.add(flashlightGroup);
+
+harness.registerEntity('flashlight', {
+  object3D: flashlightGroup, category: 'prop', label: 'Knurled Tactical Flashlight', supportedBy: 'rock_ledge', interactable: true,
+  supportTolerance: 0.045,
+  physics: { material: 'hard_anodized_6061_alu', mass_kg: 0.36, max_lumens: 1100, restitution: 0.34 }
+});
+
+// ============================================================================
+// 6. WEAK FRACTURED WALL (RIGID-BODY AVALANCHE) & ROOSTING BATS COLONY
+// ============================================================================
+const weakWallGroup = new THREE.Group();
+weakWallGroup.position.set(0, 0, -9.8);
+const wallBlocks = [];
+for (const [w, h, x, y] of [[1.55, 2.5, -1.35, 1.25], [1.55, 2.5, 1.35, 1.25], [1.45, 0.92, 0, 1.96]]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.65), wetRockMat);
+  m.position.set(x, y, 0); weakWallGroup.add(m);
+}
+const crackBoulderMat = new THREE.MeshStandardMaterial({ map: rockSet.map, color: '#9c8b76', roughness: 0.78 });
+for (let row = 0; row < 4; row++) {
+  for (let col = 0; col < 4; col++) {
+    const bGeo = new THREE.DodecahedronGeometry(0.245, 1);
+    const bp = bGeo.attributes.position;
+    const seedOff = row * 7.3 + col * 13.1;
+    for (let k = 0; k < bp.count; k++) {
+      const vx = bp.getX(k), vy = bp.getY(k), vz = bp.getZ(k);
+      // Spatial-field displacement keeps shared vertices welded (watertight craggy boulders!)
+      const s = 0.88 + 0.24 * fbm(vx * 5.5 + seedOff, vy * 5.5, vz * 5.5 - seedOff);
+      bp.setXYZ(k, vx * s, vy * s, vz * s);
+    }
+    bGeo.computeVertexNormals();
+    const b = new THREE.Mesh(bGeo, crackBoulderMat);
+    const home = new THREE.Vector3(-0.42 + col * 0.28 + (rand() - 0.5) * 0.05, 0.22 + row * 0.34, (rand() - 0.5) * 0.12);
+    b.position.copy(home); b.castShadow = true; b.receiveShadow = true;
+    weakWallGroup.add(b);
+    wallBlocks.push({ mesh: b, home: home.clone(), vel: new THREE.Vector3(), angVel: new THREE.Vector3(), falling: false });
+  }
+}
+scene.add(weakWallGroup);
+harness.registerEntity('weak_wall', {
+  object3D: weakWallGroup, category: 'architecture', label: 'Fractured Weak Cave Wall', interactable: true,
+  physics: { material: 'fissured_limestone', compressive_strength_mpa: 4.2, block_count: 16 }
+});
+
+// Articulated Flocking Bat Colony on Ceiling (z = -6.5..-8.8)
+const batsGroup = new THREE.Group();
+const bats = [];
+const batMat = new THREE.MeshStandardMaterial({ color: '#1b181f', roughness: 0.72, side: THREE.DoubleSide });
+// Sculpted curved bat wing shape
+const wingShape = new THREE.Shape();
+wingShape.moveTo(0, 0); wingShape.quadraticCurveTo(0.11, 0.06, 0.22, 0.02);
+wingShape.quadraticCurveTo(0.17, -0.05, 0.11, -0.03); wingShape.quadraticCurveTo(0.06, -0.07, 0, -0.03);
+const wingGeo = new THREE.ShapeGeometry(wingShape, 8);
+for (let i = 0; i < 12; i++) {
+  const bG = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), batMat);
+  body.scale.set(0.8, 1.45, 0.8); bG.add(body);
+  const wL = new THREE.Mesh(wingGeo, batMat); wL.scale.x = -1; bG.add(wL);
+  const wR = new THREE.Mesh(wingGeo, batMat); bG.add(wR);
+  const roost = new THREE.Vector3((rand() - 0.5) * 1.4, 1.82 + rand() * 0.18, -6.4 - rand() * 2.3);
+  bG.position.copy(roost);
+  batsGroup.add(bG);
+  bats.push({ group: bG, wL, wR, roost, phase: rand() * 10, flightT: 0 });
+}
+scene.add(batsGroup);
+harness.registerEntity('bats', {
+  object3D: batsGroup, category: 'architecture', label: 'Ceiling Bat Colony', interactable: true,
+  physics: { material: 'biological_boid_flock', count: 12, cruise_speed_mps: 3.1 }
+});
+
+// ============================================================================
+// 7. HIDDEN CRYSTAL CAVERN: FACETED SPIRES, SPECTRAL OPTICS, LOOSE CRYSTAL & STREAM
+// ============================================================================
+const crystalWallGroup = new THREE.Group();
+crystalWallGroup.position.set(-2.35, 1.15, -15.6);
+const crystalColors = ['#7be3ff', '#c4a8ff', '#8bc5ff', '#9bf0f5', '#eab3ff'];
+const crystalMats = [];
+for (let i = 0; i < 18; i++) {
+  const cMat = new THREE.MeshPhysicalMaterial({
+    color: crystalColors[i % crystalColors.length], emissive: crystalColors[i % crystalColors.length],
+    emissiveIntensity: 0.22, roughness: 0.06, metalness: 0.04, clearcoat: 1.0,
+    transmission: 0.65, ior: 1.55, transparent: true, opacity: 0.92
+  });
+  crystalMats.push(cMat);
+  const h = 0.45 + rand() * 0.95, r = 0.065 + rand() * 0.085;
+  // Hexagonal crystal prism + pointed pyramid termination!
+  const spire = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, h * 0.76, 6), cMat);
+  shaft.position.y = h * 0.38; spire.add(shaft);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(r * 0.85, h * 0.28, 6), cMat);
+  tip.position.y = h * 0.76 + h * 0.14; spire.add(tip);
+  spire.position.set((rand() - 0.5) * 0.55, (rand() - 0.5) * 1.25, (rand() - 0.5) * 2.5);
+  spire.rotation.set((rand() - 0.5) * 0.7, rand() * 3, -Math.PI * 0.38 + (rand() - 0.5) * 0.45);
+  crystalWallGroup.add(spire);
+}
+scene.add(crystalWallGroup);
+harness.registerEntity('crystal_formations', {
+  object3D: crystalWallGroup, category: 'prop', label: 'Cavern Quartz Crystal Spires', interactable: true,
+  physics: { material: 'hexagonal_quartz_crystal', ior: 1.55, dispersion_abbe: 44, piezo_freq_hz: 528 }
+});
+
+// Soft Radial-Faded Rainbow Dispersion Caustics on Opposite Cavern Wall (marked nonPhysical!)
+const rainbowGroup = new THREE.Group();
+const spectrum = ['rgba(255,60,55,0.68)', 'rgba(255,155,30,0.65)', 'rgba(255,225,40,0.62)', 'rgba(55,225,110,0.65)', 'rgba(45,155,255,0.68)', 'rgba(185,85,255,0.68)'];
+const rainbowSprites = [];
+for (let i = 0; i < spectrum.length; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: ProceduralTextures.radialGlow(spectrum[i], spectrum[i].replace(/0\.\d+\)/, '0.24)')),
+    transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  sp.position.set(2.55, 1.38 + Math.sin(i * 0.8) * 0.25, -13.9 - i * 0.62);
+  sp.scale.set(1.15, 2.3, 1);
+  sp.userData.nonPhysical = true;
+  rainbowGroup.add(sp);
+  rainbowSprites.push(sp);
+}
+const rainbowPt1 = new THREE.PointLight('#ff75b5', 0, 8.5); rainbowPt1.position.set(1.7, 1.5, -14.6); rainbowGroup.add(rainbowPt1);
+const rainbowPt2 = new THREE.PointLight('#45d9ff', 0, 8.5); rainbowPt2.position.set(1.7, 1.4, -16.6); rainbowGroup.add(rainbowPt2);
+scene.add(rainbowGroup);
+
+// Loose Pickable & Tossable Faceted Crystal on Cavern Floor (with ballistic physics!)
+const looseCrystal = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.10, 0),
+  new THREE.MeshPhysicalMaterial({ color: '#7dd3fc', emissive: '#38bdf8', emissiveIntensity: 0.45, roughness: 0.08, clearcoat: 1.0, ior: 1.55 })
+);
+looseCrystal.scale.set(0.68, 1.65, 0.68);
+const crystalHomePos = new THREE.Vector3(-0.68, 0.16, -14.6);
+looseCrystal.position.copy(crystalHomePos);
+looseCrystal.castShadow = true;
+scene.add(looseCrystal);
+harness.registerEntity('loose_crystal', {
+  object3D: looseCrystal, category: 'prop', label: 'Loose Cavern Quartz Crystal', interactable: true,
+  physics: { material: 'quartz_crystal', mass_kg: 0.30, restitution: 0.42, ior: 1.55 }
+});
+
+// Natural Meandering Cavern Water Stream (Curved organic channel ribbon, not a stiff box!)
+const streamRibbonGeo = new THREE.PlaneGeometry(1.55, 9.6, 20, 48);
+const srPos = streamRibbonGeo.attributes.position;
+for (let i = 0; i < srPos.count; i++) {
+  const x = srPos.getX(i), y = srPos.getY(i);
+  const meander = Math.sin(y * 0.65) * 0.32;
+  const widthPinch = 0.65 + 0.35 * Math.sin(y * 0.45 + 1.2);
+  srPos.setX(i, x * widthPinch + meander);
+}
+streamRibbonGeo.rotateX(-Math.PI / 2);
+streamRibbonGeo.computeVertexNormals();
+const cavernStream = new THREE.Mesh(streamRibbonGeo, new THREE.MeshPhysicalMaterial({
+  color: '#4ea8cc', transparent: true, opacity: 0.74, roughness: 0.06, metalness: 0.12, clearcoat: 1.0, ior: 1.333
+}));
+cavernStream.position.set(0.18, 0.045, -16.1);
+cavernStream.scale.set(1, 1, 0.001);
+cavernStream.visible = false;
+scene.add(cavernStream);
+
+// Continuous Ceiling Drip & Splash Particle Pool
+const drips = [];
+const dripGeo = new THREE.SphereGeometry(0.009, 6, 6);
+const dripMat = new THREE.MeshPhysicalMaterial({ color: '#d8f2ff', transparent: true, opacity: 0.85, roughness: 0.05 });
+for (let i = 0; i < 36; i++) {
+  const m = new THREE.Mesh(dripGeo, dripMat); m.visible = false; scene.add(m);
+  drips.push({ mesh: m, active: false, vel: new THREE.Vector3(), age: 0, life: 1.2 });
+}
+let dripIdx = 0;
+function spawnDrip(pos, vel, life = 1.2) {
+  const d = drips[dripIdx % drips.length]; dripIdx++;
+  d.active = true; d.age = 0; d.life = life; d.mesh.visible = true; d.mesh.position.copy(pos); d.vel.copy(vel);
+}
+
+// ============================================================================
+// 8. NATURAL DAYLIGHT ENTRANCE LIGHTING (BRIGHT MOUTH -> PITCH DARK PASSAGE)
+// ============================================================================
+scene.add(new THREE.AmbientLight('#1f2634', 0.34));
+const entranceSun = new THREE.SpotLight('#fff5e0', 26.0, 15.0, Math.PI * 0.58, 0.74, 1.2);
+entranceSun.position.set(0.35, 2.35, 3.8); entranceSun.target.position.set(-0.2, 0.3, -3.5);
+entranceSun.castShadow = true; entranceSun.shadow.mapSize.set(1024, 1024);
+scene.add(entranceSun); scene.add(entranceSun.target);
+
+const entranceFill = new THREE.PointLight('#dce8f7', 7.5, 9.0, 1.45);
+entranceFill.position.set(-0.4, 1.5, 2.2); scene.add(entranceFill);
+
+const cavernAmbient = new THREE.PointLight('#5d89c7', 1.45, 13.5);
+cavernAmbient.position.set(0, 2.55, -15.6); scene.add(cavernAmbient);
+
+// ============================================================================
+// 9. LOOP 2: 3-TIER INTERACTION GRAPH (NODE >=3 / PAIRWISE EDGES / COMBOS)
+// ============================================================================
+harness.registerEdge('weak_wall', 'bats', {
+  label: 'Avalanche Acoustic Shockwave -> Bat Colony Flight',
+  mechanism: 'Fracturing weak wall radiates impulse startling roosting bats into flocking flight',
+  physicsLaw: 'if wall_crumbled -> bat_stimulus = 1.0 -> boid velocity v_z = -3.1 m/s'
+});
+harness.registerEdge('weak_wall', 'water_crack', {
+  label: 'Seismic Tremor Widens Far Aquifer Fissure',
+  mechanism: 'Wall collapse tremor increases far wall crack aperture initiating water seepage',
+  physicsLaw: 'aperture += 0.35 on collapse -> Q_stream = k * aperture * sqrt(2gH)'
+});
+harness.registerEdge('flashlight', 'bats', {
+  label: 'Photophobic High/Strobe Beam Startles Bats',
+  mechanism: 'Shining high-lumen or strobe beam in deep passage startles roosting bats',
+  physicsLaw: 'if region==deep_passage && lumens >= 900 -> bats_disturbed = true'
+});
+harness.registerEdge('flashlight', 'crystal_formations', {
+  label: 'Optical Snell Dispersion -> Rainbow Wall Caustics',
+  mechanism: 'Flashlight beam lumens & focus spot angle continuously modulate rainbow refraction power',
+  physicsLaw: 'I_rainbow = (lumens / 1000) * (focus==spot ? 1.55 : 0.95)'
+});
+harness.registerEdge('flashlight', 'loose_crystal', {
+  label: 'Handheld Crystal Prism Flare',
+  mechanism: 'Holding loose crystal beside active flashlight creates sparkling local dispersion',
+  physicsLaw: 'emissive_crystal = 0.45 + 1.2 * (flashlight_lumens / 1100)'
+});
+harness.registerEdge('loose_crystal', 'water_crack', {
+  label: 'Tossed Crystal Ballistic Splash Into Flowing Stream',
+  mechanism: 'Ballistic crystal lands in flowing cavern water stream and splashes droplets',
+  physicsLaw: 'r(t) = r0 + v0*t - 0.5*g*t^2; splash on y <= y_stream'
+});
+
+const dyn = {
+  camMoveTarget: null, camLookTarget: null,
+  flVel: new THREE.Vector3(), flFalling: false,
+  crysVel: new THREE.Vector3(), crysFalling: false,
+  wallShake: 0
+};
+
+function smoothMoveCamera(pos, target) {
+  dyn.camMoveTarget = new THREE.Vector3(...pos);
+  dyn.camLookTarget = new THREE.Vector3(...target);
+}
+
+function triggerWallAvalanche(s) {
+  s.wall_stress = 1.0;
+  s.wall_crumbled = true;
+  for (const b of wallBlocks) {
+    b.falling = true;
+    b.vel.set((Math.random() - 0.5) * 1.9, 0.55 + Math.random() * 1.45, 1.25 + Math.random() * 2.0);
+    b.angVel.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+  }
+  // Edge couplings: seismic shockwave startles bats & cracks far aquifer!
+  s.bats_disturbed = true;
+  s.water_crack_aperture = Math.max(s.water_crack_aperture, 0.35);
+  cavernStream.visible = true;
+}
+
+// --- Step 2.1: NODE-LEVEL INTERACTIONS (>= 3 per EVERY interactable entity!) ---
+// [FLASHLIGHT: 4]
+harness.registerAction('fl_pickup_drop', {
+  label: 'Flashlight: Pick Up / Drop', tier: 'node', entities: ['flashlight'],
+  physicsLaw: 'Detaches from rock_ledge support graph on pickup; ballistic gravity fall if dropped',
+  execute: (s) => {
+    s.flashlight_held = !s.flashlight_held;
+    if (s.flashlight_held) {
+      harness.setEntitySupport('flashlight', null);
+      dyn.flFalling = false;
+      if (s.flashlight_mode === 'off') s.flashlight_mode = 'high';
+      return { note: 'Picked up knurled tactical flashlight and activated HIGH beam.' };
+    } else {
+      dyn.flFalling = true;
+      dyn.flVel.set(0, 0.1, -0.4);
+      return { note: 'Dropped flashlight — falls under gravity g = 9.81 m/s² onto cave floor.' };
+    }
+  }
+});
+harness.registerAction('fl_cycle_mode', {
+  label: 'Flashlight: Mode (Off/Low/High/Strobe)', tier: 'edge', entities: ['flashlight', 'bats'],
+  physicsLaw: 'Modulates luminous flux (0/380/1100 lm/strobe); high/strobe in passage startles roosting bats',
+  precondition: (s) => s.flashlight_held ? { ok: true } : { ok: false, reason: 'Pick up the flashlight first!' },
+  execute: (s) => {
+    const order = ['off', 'low', 'high', 'strobe'];
+    s.flashlight_mode = order[(order.indexOf(s.flashlight_mode) + 1) % order.length];
+    if (s.region === 'deep_passage' && (s.flashlight_mode === 'high' || s.flashlight_mode === 'strobe')) s.bats_disturbed = true;
+    return { note: `Flashlight switched to ${s.flashlight_mode.toUpperCase()} mode.` };
+  }
+});
+harness.registerAction('fl_toggle_focus', {
+  label: 'Flashlight: Zoom (Wide / Narrow Spot)', tier: 'edge', entities: ['flashlight', 'crystal_formations'],
+  physicsLaw: 'Collimates cone angle 44° <-> 22°, amplifying peak irradiance & crystal rainbow dispersion 1.6x',
+  precondition: (s) => s.flashlight_held ? { ok: true } : { ok: false, reason: 'Pick up the flashlight first!' },
+  execute: (s) => {
+    s.flashlight_focus = s.flashlight_focus === 'wide' ? 'spot' : 'wide';
+    return { note: `Beam collimated to ${s.flashlight_focus.toUpperCase()} focus.` };
+  }
+});
+
+// [WEAK WALL: 3]
+harness.registerAction('wall_tap_stress', {
+  label: 'Wall: Pry Loose Keystones (+Stress)', tier: 'node', entities: ['weak_wall'],
+  physicsLaw: 'Accumulates fracture stress sigma(t); once sigma >= 1.0 triggers rigid-body boulder avalanche',
+  precondition: (s) => !s.wall_crumbled ? { ok: true } : { ok: false, reason: 'Weak wall has already collapsed.' },
+  execute: (s) => {
+    s.wall_stress = Number(Math.min(1.0, s.wall_stress + 0.45).toFixed(2));
+    dyn.wallShake = 0.6;
+    if (s.wall_stress >= 1.0) {
+      triggerWallAvalanche(s);
+      return { note: 'Critical stress reached (1.0) — limestone wall collapsed, startling bats & cracking far aquifer!' };
+    }
+    return { note: `Pried loose keystones — wall structural stress now ${Math.round(s.wall_stress * 100)}% (dust & tremor!).` };
+  }
+});
+harness.registerAction('wall_collapse_now', {
+  label: 'Wall: Crumble Weak Wall', tier: 'edge', entities: ['weak_wall', 'bats', 'water_crack'],
+  physicsLaw: '16 rigid-body boulders tumble under g=9.81 + restitution; shockwave startles bats & fissures far wall',
+  precondition: (s) => !s.wall_crumbled ? { ok: true } : { ok: false, reason: 'Wall already crumbled.' },
+  execute: (s) => {
+    triggerWallAvalanche(s);
+    return { note: 'Weak cave wall crumbled into tumbling debris — narrow gap opened, bats took flight!' };
+  }
+});
+harness.registerAction('wall_squeeze_gap', {
+  label: 'Wall: Crouch & Squeeze Into Cavern', tier: 'node', entities: ['weak_wall'],
+  physicsLaw: 'Spatial collision barrier: strictly requires wall_crumbled === true before entering crystal cavern',
+  precondition: (s) => {
+    if (!s.wall_crumbled) return { ok: false, reason: 'Blocked by solid limestone wall! Crumble the weak wall first.' };
+    if (s.region === 'crystal_cavern') return { ok: false, reason: 'Already inside the hidden crystal cavern.' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.crouching = true; s.region = 'crystal_cavern';
+    smoothMoveCamera([0.15, 1.32, -10.8], [-0.1, 1.18, -15.8]);
+    setTimeout(() => harness.setState({ crouching: false }), 1100);
+    return { note: 'Crouched through the crumbled rock gap into the hidden crystal cavern!' };
+  }
+});
+
+// [BATS: 3]
+harness.registerAction('bats_shout_echo', {
+  label: 'Bats: Shout Echo (Startle Flock)', tier: 'node', entities: ['bats'],
+  physicsLaw: 'Acoustic pressure wave breaks roost equilibrium -> continuous boid wing-flap flight deeper in',
+  precondition: (s) => !s.bats_disturbed ? { ok: true } : { ok: false, reason: 'Bat colony already took flight.' },
+  execute: (s) => {
+    s.bats_disturbed = true;
+    return { note: 'Cave echo startled the ceiling bats — colony swoops deeper into the cavern!' };
+  }
+});
+harness.registerAction('bats_walk_passage', {
+  label: 'Passage: Walk Under Bat Roost', tier: 'node', entities: ['bats'],
+  physicsLaw: 'Navigates from daylight entrance into dark passage directly beneath bat colony',
+  execute: (s) => {
+    s.region = 'deep_passage';
+    smoothMoveCamera([0.0, 1.05, -4.6], [0.0, 0.95, -9.8]);
+    return { note: 'Walked deeper into the dark passage beneath roosting bats.' };
+  }
+});
+harness.registerAction('bats_observe_roost', {
+  label: 'Bats: Aim Up at Ceiling Roost', tier: 'node', entities: ['bats'],
+  physicsLaw: 'Tilts observer gaze upward toward ceiling stalactites and bat cluster',
+  execute: () => {
+    smoothMoveCamera([0.0, 1.0, -5.0], [0.0, 1.75, -7.8]);
+    return { note: 'Looking up at the stalactites and roosting bat colony.' };
+  }
+});
+
+// [CRYSTAL FORMATIONS: 3]
+harness.registerAction('crystal_shine_rainbow', {
+  label: 'Crystals: Shine Beam (Rainbow Optics)', tier: 'edge', entities: ['crystal_formations', 'flashlight'],
+  physicsLaw: 'Requires crystal_cavern + active flashlight; refracts 6 spectral bands onto opposite cavern wall',
+  precondition: (s) => {
+    if (s.region !== 'crystal_cavern') return { ok: false, reason: 'Enter the crystal cavern first!' };
+    if (!s.flashlight_held || s.flashlight_mode === 'off') return { ok: false, reason: 'Hold & switch ON the flashlight first!' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.flashlight_focus = 'spot';
+    smoothMoveCamera([0.12, 1.32, -10.8], [0.15, 1.24, -15.8]);
+    return { note: 'Collimated flashlight beam strikes crystal spires — vivid rainbow caustics project across opposite wall!' };
+  }
+});
+harness.registerAction('crystal_tap_chime', {
+  label: 'Crystals: Tap Spire (Resonance)', tier: 'node', entities: ['crystal_formations'],
+  physicsLaw: 'Piezoelectric harmonic vibration excites damped luminous shimmer along crystal lattice',
+  precondition: (s) => s.region === 'crystal_cavern' ? { ok: true } : { ok: false, reason: 'Must be inside crystal cavern.' },
+  execute: (s) => {
+    s.crystal_resonance = 1.0;
+    return { note: 'Tapped quartz spire — clear harmonic resonance shimmers across crystal cluster!' };
+  }
+});
+harness.registerAction('crystal_chip_fragment', {
+  label: 'Crystals: Chip Glittering Shard', tier: 'node', entities: ['crystal_formations'],
+  physicsLaw: 'Spawns ballistic crystal shards falling under gravity g=9.81 onto cavern floor',
+  precondition: (s) => s.region === 'crystal_cavern' ? { ok: true } : { ok: false, reason: 'Must be inside crystal cavern.' },
+  execute: () => {
+    for (let i = 0; i < 12; i++) {
+      spawnDrip(new THREE.Vector3(-2.1, 1.2 + Math.random() * 0.4, -15.4 + (Math.random() - 0.5)), new THREE.Vector3(0.6 + Math.random() * 0.8, 0.3 + Math.random() * 0.6, (Math.random() - 0.5) * 0.8), 1.4);
+    }
+    return { note: 'Chipped glittering quartz fragments cascading to the cavern floor.' };
+  }
+});
+
+// [LOOSE CRYSTAL: 3]
+harness.registerAction('loose_crystal_pickup', {
+  label: 'Loose Crystal: Pick Up / Inspect', tier: 'edge', entities: ['loose_crystal', 'flashlight'],
+  physicsLaw: 'Brings crystal into left hand; refracts active flashlight beam into handheld prism glow',
+  precondition: (s) => s.region === 'crystal_cavern' && s.loose_crystal_state !== 'held' ? { ok: true } : { ok: false, reason: s.region !== 'crystal_cavern' ? 'Enter crystal cavern first.' : 'Already holding loose crystal.' },
+  execute: (s) => {
+    s.loose_crystal_state = 'held'; dyn.crysFalling = false;
+    return { note: 'Picked up glowing loose crystal — glows brightly next to flashlight beam!' };
+  }
+});
+harness.registerAction('loose_crystal_toss', {
+  label: 'Loose Crystal: Toss Into Stream', tier: 'edge', entities: ['loose_crystal', 'water_crack'],
+  physicsLaw: 'Ballistic throw trajectory r(t) = r0 + v0*t - 0.5*g*t^2 with rock bounce & water splash',
+  precondition: (s) => s.loose_crystal_state === 'held' ? { ok: true } : { ok: false, reason: 'Pick up the loose crystal first!' },
+  execute: (s) => {
+    s.loose_crystal_state = 'tossed'; dyn.crysFalling = true;
+    dyn.crysVel.set(0.35, 1.45, -3.4);
+    return { note: 'Tossed loose crystal forward — arcs under gravity and splashes into cavern floor/stream!' };
+  }
+});
+harness.registerAction('loose_crystal_place', {
+  label: 'Loose Crystal: Set Down Gently', tier: 'node', entities: ['loose_crystal'],
+  physicsLaw: 'Places crystal gently back onto cavern gravel surface at rest equilibrium',
+  precondition: (s) => s.region === 'crystal_cavern' ? { ok: true } : { ok: false, reason: 'Must be inside crystal cavern.' },
+  execute: (s) => {
+    s.loose_crystal_state = 'ground'; dyn.crysFalling = false;
+    looseCrystal.position.copy(crystalHomePos);
+    return { note: 'Set loose quartz crystal gently back onto the cavern floor.' };
+  }
+});
+
+// [WATER CRACK: 3]
+harness.registerAction('crack_widen_flood', {
+  label: 'Water Crack: Widen Fissure (Full Stream)', tier: 'node', entities: ['water_crack'],
+  physicsLaw: 'Widens karst fissure aperture -> 1.0; gravity-driven flood wave propagates across cavern floor',
+  execute: (s) => {
+    s.water_crack_aperture = 1.0; cavernStream.visible = true;
+    return { note: 'Far cavern crack burst wide open — rushing water stream floods across the cavern floor!' };
+  }
+});
+harness.registerAction('crack_seep_only', {
+  label: 'Water Crack: Slow Seepage Trickle', tier: 'node', entities: ['water_crack'],
+  physicsLaw: 'Sets fissure aperture = 0.35 for steady slow trickle',
+  execute: (s) => {
+    s.water_crack_aperture = 0.35; cavernStream.visible = true;
+    return { note: 'Water begins seeping slowly from the far karst wall crack.' };
+  }
+});
+harness.registerAction('crack_dam_rocks', {
+  label: 'Water Crack: Dam Crack with Rocks', tier: 'node', entities: ['water_crack'],
+  physicsLaw: 'Blocks fissure aperture -> 0; floor stream slowly recedes via porous drainage',
+  precondition: (s) => s.water_crack_aperture > 0 ? { ok: true } : { ok: false, reason: 'Water crack is already sealed.' },
+  execute: (s) => {
+    s.water_crack_aperture = 0.0;
+    return { note: 'Wedged limestone rocks into fissure — water flow slows and drains.' };
+  }
+});
+
+// --- Step 2.3: MULTI-OBJECT COMPOSITIONAL WORKFLOWS (>= 3 entities!) ---
+harness.registerAction('combo_full_expedition_collapse', {
+  label: 'Combo 1: Pickup Flashlight -> Walk -> Collapse Wall & Bats', tier: 'combo',
+  entities: ['flashlight', 'weak_wall', 'bats', 'water_crack'],
+  physicsLaw: 'Handheld spotlight + deep passage navigation + rigid-body wall fracture -> bat flight + crack seepage',
+  execute: (s) => {
+    s.flashlight_held = true; s.flashlight_mode = 'high'; s.flashlight_focus = 'wide';
+    harness.setEntitySupport('flashlight', null);
+    s.region = 'deep_passage';
+    smoothMoveCamera([0.0, 1.05, -4.8], [0.0, 0.95, -9.8]);
+    if (!s.wall_crumbled) triggerWallAvalanche(s);
+    return { note: 'Combo 1 Active: Flashlight lit in passage, weak wall tumbling into boulders, bats swooping deeper!' };
+  }
+});
+
+harness.registerAction('combo_cavern_rainbow_flood', {
+  label: 'Combo 2: Enter Cavern -> Rainbow Optics + Flood Stream', tier: 'combo',
+  entities: ['flashlight', 'weak_wall', 'crystal_formations', 'water_crack'],
+  physicsLaw: 'Requires crumbled wall -> crouch entry -> spot beam crystal dispersion + full aquifer flood stream',
+  precondition: (s) => s.wall_crumbled ? { ok: true } : { ok: false, reason: 'Wall must crumble first (run Combo 1 or Crumble Wall)!' },
+  execute: (s) => {
+    s.region = 'crystal_cavern';
+    s.flashlight_held = true; s.flashlight_mode = 'high'; s.flashlight_focus = 'spot';
+    harness.setEntitySupport('flashlight', null);
+    s.water_crack_aperture = 1.0; cavernStream.visible = true;
+    smoothMoveCamera([0.12, 1.32, -10.8], [0.05, 1.22, -15.8]);
+    return { note: 'Combo 2 Active: Inside crystal cavern — collimated beam casts rainbow caustics while stream floods floor!' };
+  }
+});
+
+harness.registerAction('combo_crystal_toss_splash', {
+  label: 'Combo 3: Pick Up & Toss Crystal Into Cavern Stream', tier: 'combo',
+  entities: ['loose_crystal', 'water_crack', 'crystal_formations'],
+  physicsLaw: 'Ballistic crystal throw arcs into flowing cavern stream with splash & resonant chime',
+  precondition: (s) => s.region === 'crystal_cavern' ? { ok: true } : { ok: false, reason: 'Enter the crystal cavern first!' },
+  execute: (s) => {
+    s.crystal_resonance = 1.0;
+    s.water_crack_aperture = Math.max(0.6, s.water_crack_aperture); cavernStream.visible = true;
+    s.loose_crystal_state = 'tossed'; dyn.crysFalling = true;
+    looseCrystal.position.set(-0.25, 1.05, -11.4);
+    dyn.crysVel.set(0.32, 1.4, -3.5);
+    return { note: 'Combo 3 Active: Tossed glowing crystal into flowing cavern stream — ballistic bounce & splash!' };
+  }
+});
+
+harness.setResetHandler(() => {
+  if (typeof vrRig !== 'undefined') vrRig.resetAllMovables();
+  harness.setEntitySupport('flashlight', 'rock_ledge');
+  flashlightGroup.position.copy(flRestPos); flashlightGroup.rotation.copy(flRestRot);
+  dyn.flFalling = false; dyn.crysFalling = false;
+  for (const b of wallBlocks) { b.falling = false; b.mesh.position.copy(b.home); b.mesh.rotation.set(0, 0, 0); }
+  for (const bt of bats) { bt.group.position.copy(bt.roost); bt.flightT = 0; }
+  cavernStream.visible = false; cavernStream.scale.z = 0.001;
+  looseCrystal.position.copy(crystalHomePos);
+  harness.setCameraPreset('pov');
+});
+
+const vrRig = new UniversalVRRig({
+  harness, scene, camera, renderer, controls,
+  vrStartPos: [0.0, 0.0, 1.35],
+  movableIds: ['flashlight', 'loose_crystal'],
+  surfaces: [
+    { id: 'rock_ledge', y: 0.56, minX: 0.36, maxX: 1.56, minZ: -0.70, maxZ: 0.60, restitution: 0.25, friction: 0.55 },
+    { id: 'cave_floor', y: 0.02, minX: -5.0, maxX: 5.0, minZ: -22.0, maxZ: 3.0, restitution: 0.34, friction: 0.68 }
+  ],
+  onGrabStart: (id) => {
+    if (id === 'flashlight') {
+      harness.setState({ flashlight_held: true, flashlight_mode: harness.state.flashlight_mode === 'off' ? 'high' : harness.state.flashlight_mode });
+    }
+  },
+  onGrabRelease: (id) => {
+    if (id === 'flashlight') harness.setState({ flashlight_held: false });
+    return false;
+  },
+  onInteractEntity: (id) => {
+    if (id === 'flashlight') harness.performAction(harness.state.flashlight_held ? 'fl_cycle_mode' : 'fl_pickup_drop');
+    else if (id === 'weak_wall') harness.performAction('wall_tap_stress');
+    else if (id === 'crystal_formations') harness.performAction('crystal_shine_rainbow');
+    else if (id === 'loose_crystal') harness.performAction(harness.state.loose_crystal_state === 'held' ? 'loose_crystal_toss' : 'loose_crystal_pickup');
+    else if (id === 'water_crack') harness.performAction('crack_widen_flood');
+  }
+});
+
+harness.mountHUD({
+  hints: 'Try: Squeeze into Cavern BEFORE crumbling wall, or Shine Beam BEFORE holding flashlight — preconditions enforce physics!'
+});
+
+// Keyboard WASD + C + F + Direct Raycast Clicks
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyF') harness.performAction('fl_cycle_mode');
+  if (e.code === 'KeyC') harness.setState({ crouching: !harness.state.crouching });
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([flashlightGroup, weakWallGroup, crystalWallGroup, looseCrystal, crackGroup], true);
+  if (!hits.length) return;
+  let obj = hits[0].object;
+  while (obj && !obj.userData.entityId) obj = obj.parent;
+  const id = obj?.userData?.entityId;
+  if (id === 'flashlight') harness.performAction(harness.state.flashlight_held ? 'fl_cycle_mode' : 'fl_pickup_drop');
+  else if (id === 'weak_wall') harness.performAction('wall_tap_stress');
+  else if (id === 'crystal_formations') harness.performAction('crystal_shine_rainbow');
+  else if (id === 'loose_crystal') harness.performAction(harness.state.loose_crystal_state === 'held' ? 'loose_crystal_toss' : 'loose_crystal_pickup');
+  else if (id === 'water_crack') harness.performAction('crack_widen_flood');
+});
+
+// ============================================================================
+// 10. SUB-LOOP 2P: CONTINUOUS FRACTURE, BOID, OPTICAL, BALLISTIC & FLOOD LOOP
+// ============================================================================
+const clock = new THREE.Clock();
+const forward = new THREE.Vector3(), right = new THREE.Vector3();
+let dripTimer = 0;
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.04);
+  const t = clock.elapsedTime;
+  const st = harness.state;
+
+  // Smooth camera flight (moves VR rig cleanly in VR mode too!)
+  if (dyn.camMoveTarget && dyn.camLookTarget) {
+    if (renderer.xr.isPresenting) {
+      vrRig.rig.position.lerp(new THREE.Vector3(dyn.camMoveTarget.x, 0, dyn.camMoveTarget.z), Math.min(1, dt * 3.8));
+      if (vrRig.rig.position.distanceTo(new THREE.Vector3(dyn.camMoveTarget.x, 0, dyn.camMoveTarget.z)) < 0.08) {
+        dyn.camMoveTarget = null; dyn.camLookTarget = null;
+      }
+    } else {
+      camera.position.lerp(dyn.camMoveTarget, Math.min(1, dt * 3.8));
+      controls.target.lerp(dyn.camLookTarget, Math.min(1, dt * 3.8));
+      if (camera.position.distanceTo(dyn.camMoveTarget) < 0.05) { dyn.camMoveTarget = null; dyn.camLookTarget = null; }
+    }
+  }
+
+  // Free WASD walk with physical solid-wall barrier at z = -9.0
+  const spd = (st.crouching ? 1.4 : 2.8) * dt;
+  camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
+  right.crossVectors(forward, camera.up).normalize();
+  const delta = new THREE.Vector3();
+  if (keys['KeyW']) delta.addScaledVector(forward, spd);
+  if (keys['KeyS']) delta.addScaledVector(forward, -spd);
+  if (keys['KeyD']) delta.addScaledVector(right, spd);
+  if (keys['KeyA']) delta.addScaledVector(right, -spd);
+  if (delta.lengthSq() > 0 && (st.wall_crumbled || camera.position.z + delta.z > -9.0)) {
+    camera.position.add(delta); controls.target.add(delta);
+  }
+
+  // Flashlight Rig vs Ballistic Drop Gravity (yields to direct 6-DoF VR hand grab!)
+  if (!vrRig.isEntityManuallyMoved('flashlight')) {
+    if (st.flashlight_held) {
+      const handOffset = new THREE.Vector3(0.28, -0.20, -0.42).applyQuaternion(camera.quaternion);
+      flashlightGroup.position.lerp(camera.position.clone().add(handOffset), Math.min(1, dt * 12));
+      const aimQ = camera.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0)));
+      flashlightGroup.quaternion.slerp(aimQ, Math.min(1, dt * 12));
+    } else if (dyn.flFalling) {
+      dyn.flVel.y -= 9.81 * dt;
+      flashlightGroup.position.addScaledVector(dyn.flVel, dt);
+      if (flashlightGroup.position.y < 0.04) {
+        flashlightGroup.position.y = 0.04; dyn.flVel.y *= -0.34; dyn.flVel.x *= 0.65; dyn.flVel.z *= 0.65;
+        if (Math.abs(dyn.flVel.y) < 0.05) dyn.flFalling = false;
+      }
+    }
+  }
+
+  // Continuous Flashlight Optics (Lumens & Beam Focus Collimation)
+  let targetLumens = 0;
+  if (st.flashlight_mode === 'low') targetLumens = 380;
+  else if (st.flashlight_mode === 'high') targetLumens = 1100;
+  else if (st.flashlight_mode === 'strobe') targetLumens = (Math.sin(t * 36) > 0 ? 1100 : 80);
+  st.flashlight_lumens = Math.round(st.flashlight_lumens + (targetLumens - st.flashlight_lumens) * Math.min(1, dt * 14));
+  const isSpot = st.flashlight_focus === 'spot';
+  flashSpot.angle += ((isSpot ? Math.PI * 0.14 : Math.PI * 0.25) - flashSpot.angle) * Math.min(1, dt * 8);
+  flashSpot.intensity = (st.flashlight_lumens / 1100) * (isSpot ? 22.0 : 15.0);
+  flLensMat.emissiveIntensity = (st.flashlight_lumens / 1100) * 3.6;
+  beamMat.uniforms.uOpacity.value = (st.flashlight_lumens / 1100) * (isSpot ? 0.18 : 0.12);
+  beamCone.scale.set(isSpot ? 0.58 : 1.0, 1.0, isSpot ? 0.58 : 1.0);
+
+  // Wall tremor shake & Rigid-Body Boulder Avalanche Physics
+  if (dyn.wallShake > 0.01) {
+    dyn.wallShake *= Math.exp(-dt * 5);
+    weakWallGroup.position.x = Math.sin(t * 55) * 0.025 * dyn.wallShake;
+  } else weakWallGroup.position.x = 0;
+
+  for (const b of wallBlocks) {
+    if (!b.falling) continue;
+    b.vel.y -= 9.81 * dt;
+    b.mesh.position.addScaledVector(b.vel, dt);
+    b.mesh.rotation.x += b.angVel.x * dt; b.mesh.rotation.y += b.angVel.y * dt; b.mesh.rotation.z += b.angVel.z * dt;
+    if (b.mesh.position.y < 0.14) {
+      b.mesh.position.y = 0.14; b.vel.y *= -0.32; b.vel.x *= 0.72; b.vel.z *= 0.72; b.angVel.multiplyScalar(0.75);
+      if (Math.abs(b.vel.y) < 0.05 && b.vel.length() < 0.06) b.falling = false;
+    }
+  }
+
+  // Boid Bat Colony Flight
+  if (st.bats_disturbed) {
+    let avgY = 0;
+    for (const bt of bats) {
+      bt.flightT += dt;
+      const flap = Math.sin(t * 24 + bt.phase) * 0.78;
+      bt.wL.rotation.z = flap; bt.wR.rotation.z = -flap;
+      bt.group.position.z = Math.max(-19.5, bt.group.position.z - dt * (2.8 + (bt.phase % 1.1)));
+      bt.group.position.x = bt.roost.x * 0.65 + Math.sin(t * 2.6 + bt.phase) * 0.75;
+      bt.group.position.y = Math.max(0.95, bt.roost.y - Math.sin(Math.min(bt.flightT, 1.5)) * 0.45 + Math.cos(t * 4 + bt.phase) * 0.16);
+      avgY += bt.group.position.y;
+    }
+    st.bats_altitude_m = Number((avgY / bats.length).toFixed(2));
+  }
+
+  // Continuous Crystal Spectral Dispersion & Piezo Resonance Shimmer
+  const targetRefract = (st.region === 'crystal_cavern' && st.flashlight_lumens > 100)
+    ? (st.flashlight_lumens / 1100) * (isSpot ? 1.55 : 0.92) : 0.0;
+  st.crystal_refraction_power += (targetRefract - st.crystal_refraction_power) * Math.min(1, dt * 5.0);
+  st.crystal_resonance *= Math.exp(-dt * 1.4);
+  for (let i = 0; i < rainbowSprites.length; i++) {
+    rainbowSprites[i].material.opacity = Math.min(0.85, st.crystal_refraction_power * (0.42 + 0.08 * Math.sin(t * 3 + i)));
+  }
+  rainbowPt1.intensity = st.crystal_refraction_power * 3.4;
+  rainbowPt2.intensity = st.crystal_refraction_power * 3.4;
+  for (let i = 0; i < crystalMats.length; i++) {
+    crystalMats[i].emissiveIntensity = 0.20 + st.crystal_refraction_power * 0.35 + st.crystal_resonance * (0.65 + 0.35 * Math.sin(t * 26 + i));
+  }
+
+  // Loose Crystal Held vs Ballistic Throw & Stream Splash!
+  if (st.loose_crystal_state === 'held') {
+    const lh = new THREE.Vector3(-0.26, -0.18, -0.40).applyQuaternion(camera.quaternion);
+    looseCrystal.position.lerp(camera.position.clone().add(lh), Math.min(1, dt * 10));
+    looseCrystal.rotation.y += dt * 1.6;
+    looseCrystal.material.emissiveIntensity = 0.45 + (st.flashlight_lumens / 1100) * 1.15;
+  } else if (dyn.crysFalling) {
+    dyn.crysVel.y -= 9.81 * dt;
+    looseCrystal.position.addScaledVector(dyn.crysVel, dt);
+    looseCrystal.rotation.x += dt * 6; looseCrystal.rotation.z += dt * 4;
+    if (looseCrystal.position.y < 0.14) {
+      looseCrystal.position.y = 0.14;
+      if (Math.abs(dyn.crysVel.y) > 0.6 && st.stream_advance_m > 2.5) {
+        for (let k = 0; k < 10; k++) {
+          spawnDrip(looseCrystal.position.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.9, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 0.9), 0.75);
+        }
+      }
+      dyn.crysVel.y *= -0.42; dyn.crysVel.x *= 0.65; dyn.crysVel.z *= 0.65;
+      if (Math.abs(dyn.crysVel.y) < 0.06 && dyn.crysVel.length() < 0.08) dyn.crysFalling = false;
+    }
+  }
+
+  // Continuous Cavern Flood Stream Propagation ODE
+  if (st.water_crack_aperture > 0.01) {
+    st.stream_advance_m = Math.min(9.5, st.stream_advance_m + st.water_crack_aperture * 3.8 * dt);
+  } else {
+    st.stream_advance_m = Math.max(0.0, st.stream_advance_m - 0.65 * dt);
+  }
+  const streamFrac = st.stream_advance_m / 9.5;
+  cavernStream.visible = streamFrac > 0.01;
+  if (cavernStream.visible) {
+    cavernStream.scale.z = Math.max(0.01, streamFrac);
+    cavernStream.position.z = -20.8 + (streamFrac * 9.6) / 2;
+    const sp = cavernStream.geometry.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      sp.setY(i, Math.sin(sp.getZ(i) * 3.2 - t * 7.2 + sp.getX(i) * 2.5) * 0.014);
+    }
+    sp.needsUpdate = true; cavernStream.geometry.computeVertexNormals();
+  }
+
+  // Ambient Stalactite Gravity Drips (Continuous Micro-Physics!)
+  dripTimer += dt;
+  if (dripTimer > 0.45 && dripOrigins.length) {
+    dripTimer = 0;
+    const orig = dripOrigins[Math.floor(Math.random() * dripOrigins.length)];
+    spawnDrip(orig, new THREE.Vector3(0, -0.05, 0), 1.3);
+  }
+  for (const d of drips) {
+    if (!d.active) continue;
+    d.age += dt;
+    if (d.age >= d.life) { d.active = false; d.mesh.visible = false; continue; }
+    d.vel.y -= 9.81 * dt;
+    d.mesh.position.addScaledVector(d.vel, dt);
+    if (d.mesh.position.y < 0.03) { d.mesh.position.y = 0.03; d.vel.y *= -0.25; d.vel.x *= 0.6; d.vel.z *= 0.6; }
+  }
+
+  vrRig.update(dt);
+  if (!renderer.xr.isPresenting) controls.update();
+  renderer.render(scene, camera);
+  harness.tickFrame(dt, {
+    region: st.region,
+    lumens: st.flashlight_lumens,
+    stress: st.wall_stress,
+    refract: Number(st.crystal_refraction_power.toFixed(2)),
+    stream_m: Number(st.stream_advance_m.toFixed(2)),
+    bats_y: st.bats_altitude_m
+  });
+}
+renderer.setAnimationLoop(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

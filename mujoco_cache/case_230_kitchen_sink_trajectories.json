@@ -1,0 +1,3486 @@
+{
+  "scene_id": "case_230_kitchen_sink",
+  "mujoco_version": "3.16.0",
+  "probes": {
+    "faucet_swivel_to_strainer": {
+      "entity_id": "faucet",
+      "probe_type": "joint_actuate",
+      "samples": [
+        {
+          "t": 0.0,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 0
+        },
+        {
+          "t": 0.024,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.048,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.072,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.096,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.12,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.144,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.168,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.192,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.216,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.24,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.264,
+          "phase": "during",
+          "qpos": -0.4285,
+          "speed": 26.95324,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.288,
+          "phase": "during",
+          "qpos": -0.67759,
+          "speed": 1.06361,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.312,
+          "phase": "during",
+          "qpos": -0.66373,
+          "speed": 0.56972,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.336,
+          "phase": "during",
+          "qpos": -0.6595,
+          "speed": 0.0042,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.36,
+          "phase": "during",
+          "qpos": -0.65995,
+          "speed": 0.01088,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.384,
+          "phase": "during",
+          "qpos": -0.66001,
+          "speed": 0.00056,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.408,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.00019,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.432,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 2e-05,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.456,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.48,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.504,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.528,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.552,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.576,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.6,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.624,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.648,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.672,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.696,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.72,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.744,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.768,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.792,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.816,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.84,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.864,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.888,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.912,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.936,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.96,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.984,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.008,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.032,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.056,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.08,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.104,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.128,
+          "phase": "during",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.152,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.176,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.2,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.224,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.248,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.272,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.296,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.32,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.344,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.368,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.392,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.416,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.44,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.464,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.488,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.512,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.536,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.56,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.584,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.608,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.632,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.656,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.68,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.704,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.728,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.748,
+          "phase": "post",
+          "qpos": -0.66,
+          "speed": 0.0,
+          "pos_three": [
+            -0.015,
+            0.175,
+            -0.195
+          ],
+          "contacts": 12
+        }
+      ]
+    },
+    "strainer_rail_slide": {
+      "entity_id": "strainer_basket",
+      "probe_type": "joint_actuate",
+      "samples": [
+        {
+          "t": 0.0,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 0
+        },
+        {
+          "t": 0.024,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.048,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.072,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.096,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.12,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.144,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.168,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.192,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.216,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.24,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.175,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.264,
+          "phase": "during",
+          "qpos": 0.00255,
+          "speed": 0.27849,
+          "pos_three": [
+            -0.17301,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.288,
+          "phase": "during",
+          "qpos": 0.014,
+          "speed": 0.63326,
+          "pos_three": [
+            -0.16226,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.312,
+          "phase": "during",
+          "qpos": 0.03287,
+          "speed": 0.90165,
+          "pos_three": [
+            -0.14393,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.336,
+          "phase": "during",
+          "qpos": 0.05699,
+          "speed": 1.07799,
+          "pos_three": [
+            -0.12017,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.36,
+          "phase": "during",
+          "qpos": 0.08414,
+          "speed": 1.16318,
+          "pos_three": [
+            -0.09318,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.384,
+          "phase": "during",
+          "qpos": 0.11222,
+          "speed": 1.16375,
+          "pos_three": [
+            -0.0651,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.408,
+          "phase": "during",
+          "qpos": 0.13934,
+          "speed": 1.09072,
+          "pos_three": [
+            -0.03784,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.432,
+          "phase": "during",
+          "qpos": 0.1639,
+          "speed": 0.95833,
+          "pos_three": [
+            -0.01302,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.456,
+          "phase": "during",
+          "qpos": 0.18468,
+          "speed": 0.7827,
+          "pos_three": [
+            0.00812,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.48,
+          "phase": "during",
+          "qpos": 0.20088,
+          "speed": 0.58059,
+          "pos_three": [
+            0.02472,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.504,
+          "phase": "during",
+          "qpos": 0.21205,
+          "speed": 0.36822,
+          "pos_three": [
+            0.03632,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.528,
+          "phase": "during",
+          "qpos": 0.21817,
+          "speed": 0.16035,
+          "pos_three": [
+            0.04285,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.552,
+          "phase": "during",
+          "qpos": 0.21949,
+          "speed": 0.03048,
+          "pos_three": [
+            0.04455,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.576,
+          "phase": "during",
+          "qpos": 0.21657,
+          "speed": 0.19444,
+          "pos_three": [
+            0.04195,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.6,
+          "phase": "during",
+          "qpos": 0.21013,
+          "speed": 0.32468,
+          "pos_three": [
+            0.03578,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.624,
+          "phase": "during",
+          "qpos": 0.20106,
+          "speed": 0.41738,
+          "pos_three": [
+            0.0269,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.648,
+          "phase": "during",
+          "qpos": 0.19026,
+          "speed": 0.47159,
+          "pos_three": [
+            0.01621,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.672,
+          "phase": "during",
+          "qpos": 0.17865,
+          "speed": 0.48893,
+          "pos_three": [
+            0.00463,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.696,
+          "phase": "during",
+          "qpos": 0.16706,
+          "speed": 0.47311,
+          "pos_three": [
+            -0.00699,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.72,
+          "phase": "during",
+          "qpos": 0.15622,
+          "speed": 0.42947,
+          "pos_three": [
+            -0.01792,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.744,
+          "phase": "during",
+          "qpos": 0.14673,
+          "speed": 0.3644,
+          "pos_three": [
+            -0.02755,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.768,
+          "phase": "during",
+          "qpos": 0.13899,
+          "speed": 0.28482,
+          "pos_three": [
+            -0.03544,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.792,
+          "phase": "during",
+          "qpos": 0.13328,
+          "speed": 0.19764,
+          "pos_three": [
+            -0.04132,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.816,
+          "phase": "during",
+          "qpos": 0.12969,
+          "speed": 0.10938,
+          "pos_three": [
+            -0.04509,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.84,
+          "phase": "during",
+          "qpos": 0.12817,
+          "speed": 0.02575,
+          "pos_three": [
+            -0.04678,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.864,
+          "phase": "during",
+          "qpos": 0.12854,
+          "speed": 0.04858,
+          "pos_three": [
+            -0.04656,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.888,
+          "phase": "during",
+          "qpos": 0.13053,
+          "speed": 0.11013,
+          "pos_three": [
+            -0.04469,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.912,
+          "phase": "during",
+          "qpos": 0.13381,
+          "speed": 0.15667,
+          "pos_three": [
+            -0.0415,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.936,
+          "phase": "during",
+          "qpos": 0.138,
+          "speed": 0.18722,
+          "pos_three": [
+            -0.03737,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.96,
+          "phase": "during",
+          "qpos": 0.14272,
+          "speed": 0.20196,
+          "pos_three": [
+            -0.03269,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.984,
+          "phase": "during",
+          "qpos": 0.14759,
+          "speed": 0.20201,
+          "pos_three": [
+            -0.02781,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.008,
+          "phase": "during",
+          "qpos": 0.1523,
+          "speed": 0.18929,
+          "pos_three": [
+            -0.02308,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.032,
+          "phase": "during",
+          "qpos": 0.15656,
+          "speed": 0.16628,
+          "pos_three": [
+            -0.01877,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.056,
+          "phase": "during",
+          "qpos": 0.16016,
+          "speed": 0.13577,
+          "pos_three": [
+            -0.01511,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.08,
+          "phase": "during",
+          "qpos": 0.16297,
+          "speed": 0.10067,
+          "pos_three": [
+            -0.01223,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.104,
+          "phase": "during",
+          "qpos": 0.16491,
+          "speed": 0.0638,
+          "pos_three": [
+            -0.01022,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.128,
+          "phase": "during",
+          "qpos": 0.16597,
+          "speed": 0.02772,
+          "pos_three": [
+            -0.00909,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.152,
+          "phase": "post",
+          "qpos": 0.1662,
+          "speed": 0.0054,
+          "pos_three": [
+            -0.00879,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.176,
+          "phase": "post",
+          "qpos": 0.16569,
+          "speed": 0.03384,
+          "pos_three": [
+            -0.00925,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.2,
+          "phase": "post",
+          "qpos": 0.16457,
+          "speed": 0.05643,
+          "pos_three": [
+            -0.01032,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.224,
+          "phase": "post",
+          "qpos": 0.16299,
+          "speed": 0.0725,
+          "pos_three": [
+            -0.01186,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.248,
+          "phase": "post",
+          "qpos": 0.16112,
+          "speed": 0.08189,
+          "pos_three": [
+            -0.01372,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.272,
+          "phase": "post",
+          "qpos": 0.1591,
+          "speed": 0.08488,
+          "pos_three": [
+            -0.01573,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.296,
+          "phase": "post",
+          "qpos": 0.15709,
+          "speed": 0.08212,
+          "pos_three": [
+            -0.01775,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.32,
+          "phase": "post",
+          "qpos": 0.15521,
+          "speed": 0.07453,
+          "pos_three": [
+            -0.01964,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.344,
+          "phase": "post",
+          "qpos": 0.15356,
+          "speed": 0.06322,
+          "pos_three": [
+            -0.02132,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.368,
+          "phase": "post",
+          "qpos": 0.15222,
+          "speed": 0.0494,
+          "pos_three": [
+            -0.02268,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.392,
+          "phase": "post",
+          "qpos": 0.15123,
+          "speed": 0.03426,
+          "pos_three": [
+            -0.0237,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.416,
+          "phase": "post",
+          "qpos": 0.1506,
+          "speed": 0.01894,
+          "pos_three": [
+            -0.02436,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.44,
+          "phase": "post",
+          "qpos": 0.15034,
+          "speed": 0.00442,
+          "pos_three": [
+            -0.02465,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.464,
+          "phase": "post",
+          "qpos": 0.15041,
+          "speed": 0.00847,
+          "pos_three": [
+            -0.02461,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.488,
+          "phase": "post",
+          "qpos": 0.15075,
+          "speed": 0.01915,
+          "pos_three": [
+            -0.02428,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.512,
+          "phase": "post",
+          "qpos": 0.15132,
+          "speed": 0.02722,
+          "pos_three": [
+            -0.02373,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.536,
+          "phase": "post",
+          "qpos": 0.15205,
+          "speed": 0.03252,
+          "pos_three": [
+            -0.02301,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.56,
+          "phase": "post",
+          "qpos": 0.15287,
+          "speed": 0.03507,
+          "pos_three": [
+            -0.0222,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.584,
+          "phase": "post",
+          "qpos": 0.15372,
+          "speed": 0.03507,
+          "pos_three": [
+            -0.02135,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.608,
+          "phase": "post",
+          "qpos": 0.15453,
+          "speed": 0.03285,
+          "pos_three": [
+            -0.02053,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.632,
+          "phase": "post",
+          "qpos": 0.15527,
+          "speed": 0.02885,
+          "pos_three": [
+            -0.01978,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.656,
+          "phase": "post",
+          "qpos": 0.1559,
+          "speed": 0.02355,
+          "pos_three": [
+            -0.01915,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.68,
+          "phase": "post",
+          "qpos": 0.15639,
+          "speed": 0.01746,
+          "pos_three": [
+            -0.01865,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.704,
+          "phase": "post",
+          "qpos": 0.15672,
+          "speed": 0.01105,
+          "pos_three": [
+            -0.0183,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.728,
+          "phase": "post",
+          "qpos": 0.1569,
+          "speed": 0.00479,
+          "pos_three": [
+            -0.01811,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.748,
+          "phase": "post",
+          "qpos": 0.15695,
+          "speed": 5e-05,
+          "pos_three": [
+            -0.01805,
+            0.015,
+            0.022
+          ],
+          "contacts": 12
+        }
+      ]
+    },
+    "dish_soap_nudge_slide": {
+      "entity_id": "dish_soap",
+      "probe_type": "impulse_push",
+      "samples": [
+        {
+          "t": 0.0,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.01962,
+          "pos_three": [
+            -0.325,
+            0.091,
+            -0.295
+          ],
+          "contacts": 0
+        },
+        {
+          "t": 0.024,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.00414,
+          "pos_three": [
+            -0.325,
+            0.08951,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.048,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0087,
+          "pos_three": [
+            -0.325,
+            0.08978,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.072,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0025,
+          "pos_three": [
+            -0.325,
+            0.08991,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.096,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.00069,
+          "pos_three": [
+            -0.325,
+            0.08995,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.12,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.00019,
+          "pos_three": [
+            -0.325,
+            0.08996,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.144,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 5e-05,
+          "pos_three": [
+            -0.325,
+            0.08996,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.168,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 1e-05,
+          "pos_three": [
+            -0.325,
+            0.08996,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.192,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.325,
+            0.08996,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.216,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.325,
+            0.08996,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.24,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.325,
+            0.08996,
+            -0.295
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.264,
+          "phase": "during",
+          "qpos": 0.00509,
+          "speed": 0.3113,
+          "pos_three": [
+            -0.32015,
+            0.08995,
+            -0.29346
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.288,
+          "phase": "during",
+          "qpos": 0.01175,
+          "speed": 0.20576,
+          "pos_three": [
+            -0.3138,
+            0.09006,
+            -0.29147
+          ],
+          "contacts": 10
+        },
+        {
+          "t": 0.312,
+          "phase": "during",
+          "qpos": 0.01596,
+          "speed": 0.10927,
+          "pos_three": [
+            -0.30978,
+            0.08996,
+            -0.29017
+          ],
+          "contacts": 11
+        },
+        {
+          "t": 0.336,
+          "phase": "during",
+          "qpos": 0.01766,
+          "speed": 0.0216,
+          "pos_three": [
+            -0.30817,
+            0.09,
+            -0.28966
+          ],
+          "contacts": 10
+        },
+        {
+          "t": 0.36,
+          "phase": "during",
+          "qpos": 0.01785,
+          "speed": 0.00294,
+          "pos_three": [
+            -0.30798,
+            0.08995,
+            -0.2896
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.384,
+          "phase": "during",
+          "qpos": 0.01788,
+          "speed": 0.00049,
+          "pos_three": [
+            -0.30796,
+            0.08995,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.408,
+          "phase": "during",
+          "qpos": 0.01788,
+          "speed": 0.00012,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.432,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 3e-05,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.456,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 1e-05,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.48,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.504,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.528,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.552,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.576,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.6,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.624,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.648,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.672,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.696,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.72,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.744,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.768,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.792,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.816,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.84,
+          "phase": "during",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.864,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.888,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.912,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.936,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.96,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.984,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.008,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.032,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.056,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.08,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.104,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.128,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.152,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.176,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.2,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.224,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.248,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.272,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.296,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.32,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.344,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.368,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.392,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.416,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.44,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.464,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.488,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.512,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.536,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.56,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.584,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.608,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.632,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.646,
+          "phase": "post",
+          "qpos": 0.01789,
+          "speed": 0.0,
+          "pos_three": [
+            -0.30796,
+            0.08996,
+            -0.28957
+          ],
+          "contacts": 12
+        }
+      ]
+    },
+    "hand_soap_gentle_drop": {
+      "entity_id": "hand_soap",
+      "probe_type": "free_drop",
+      "samples": [
+        {
+          "t": 0.0,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.01962,
+          "pos_three": [
+            -0.178,
+            0.0685,
+            -0.305
+          ],
+          "contacts": 0
+        },
+        {
+          "t": 0.024,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.00414,
+          "pos_three": [
+            -0.178,
+            0.06701,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.048,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0087,
+          "pos_three": [
+            -0.178,
+            0.06728,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.072,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0025,
+          "pos_three": [
+            -0.178,
+            0.06741,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.096,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.00069,
+          "pos_three": [
+            -0.178,
+            0.06745,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.12,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.00019,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.144,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 5e-05,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.168,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 1e-05,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.192,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.216,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.24,
+          "phase": "pre",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.264,
+          "phase": "during",
+          "qpos": 0.0789,
+          "speed": 0.15696,
+          "pos_three": [
+            -0.178,
+            0.14636,
+            -0.305
+          ],
+          "contacts": 8
+        },
+        {
+          "t": 0.288,
+          "phase": "during",
+          "qpos": 0.07254,
+          "speed": 0.3924,
+          "pos_three": [
+            -0.178,
+            0.14001,
+            -0.305
+          ],
+          "contacts": 8
+        },
+        {
+          "t": 0.312,
+          "phase": "during",
+          "qpos": 0.06054,
+          "speed": 0.62784,
+          "pos_three": [
+            -0.178,
+            0.128,
+            -0.305
+          ],
+          "contacts": 8
+        },
+        {
+          "t": 0.336,
+          "phase": "during",
+          "qpos": 0.04288,
+          "speed": 0.86328,
+          "pos_three": [
+            -0.178,
+            0.11034,
+            -0.305
+          ],
+          "contacts": 8
+        },
+        {
+          "t": 0.36,
+          "phase": "during",
+          "qpos": 0.01957,
+          "speed": 1.09872,
+          "pos_three": [
+            -0.178,
+            0.08703,
+            -0.305
+          ],
+          "contacts": 8
+        },
+        {
+          "t": 0.384,
+          "phase": "during",
+          "qpos": 0.00466,
+          "speed": 0.09566,
+          "pos_three": [
+            -0.178,
+            0.0628,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.408,
+          "phase": "during",
+          "qpos": 0.00217,
+          "speed": 0.11015,
+          "pos_three": [
+            -0.178,
+            0.06529,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.432,
+          "phase": "during",
+          "qpos": 0.00056,
+          "speed": 0.0308,
+          "pos_three": [
+            -0.178,
+            0.0669,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.456,
+          "phase": "during",
+          "qpos": 0.00014,
+          "speed": 0.00746,
+          "pos_three": [
+            -0.178,
+            0.06732,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.48,
+          "phase": "during",
+          "qpos": 4e-05,
+          "speed": 0.00197,
+          "pos_three": [
+            -0.178,
+            0.06742,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.504,
+          "phase": "during",
+          "qpos": 1e-05,
+          "speed": 0.00054,
+          "pos_three": [
+            -0.178,
+            0.06745,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.528,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.00015,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.552,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 4e-05,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.576,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 1e-05,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.6,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.624,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.648,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.672,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.696,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.72,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.744,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.768,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.792,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.816,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.84,
+          "phase": "during",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.864,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.888,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.912,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.936,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.96,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 0.984,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.008,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.032,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.056,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.08,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.104,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.128,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.152,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.176,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.2,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.224,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.248,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.272,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.296,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.32,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.344,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.368,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.392,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.416,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.44,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.464,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.488,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.512,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.536,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.56,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.584,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.608,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.632,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        },
+        {
+          "t": 1.646,
+          "phase": "post",
+          "qpos": 0.0,
+          "speed": 0.0,
+          "pos_three": [
+            -0.178,
+            0.06746,
+            -0.305
+          ],
+          "contacts": 12
+        }
+      ]
+    }
+  }
+}

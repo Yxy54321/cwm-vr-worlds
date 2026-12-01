@@ -1,0 +1,109 @@
+{
+  "scene_id": "blind_test_laundry_room",
+  "title": "Blind Test · Multi-Region Laundry Room & Washing Machine",
+  "domain": "multi_region_appliance_causal_workflow",
+  "html_path": "scenes/blind_test_laundry_room.html",
+  "reference_image": null,
+  "ibl_preset": "utility_room",
+  "entities": [
+    {
+      "id": "tile_floor", "label": "Utility Room Tile Floor", "category": "surface", "interactable": false,
+      "supported_by": null, "shape": "box", "size_m": [3.8, 0.06, 3.2], "position_three": [0.0, -0.03, 0.0],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "ceramic_tile", "mass_kg": 400.0, "friction": 0.62, "restitution": 0.1 }
+    },
+    {
+      "id": "storage_shelf", "label": "Oak Storage Shelf Unit", "category": "surface", "interactable": false,
+      "supported_by": "tile_floor", "shape": "box", "size_m": [0.76, 0.78, 0.42], "position_three": [-0.88, 0.39, -0.34],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "varnished_oak", "mass_kg": 28.0, "friction": 0.52, "restitution": 0.1 }
+    },
+    {
+      "id": "washer_body", "label": "Front-Load Washer Chassis", "category": "surface", "interactable": false,
+      "supported_by": "tile_floor", "shape": "box", "size_m": [0.62, 0.86, 0.60], "position_three": [0.0, 0.43, -0.25],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "enameled_steel", "mass_kg": 68.0, "friction": 0.65, "restitution": 0.08 }
+    },
+    {
+      "id": "washer_door", "label": "Hinged Glass Porthole Door", "category": "prop", "interactable": true,
+      "supported_by": null, "shape": "box", "size_m": [0.40, 0.40, 0.045], "position_three": [0.0, 0.44, 0.078],
+      "joint": { "type": "hinge", "axis_three": [0, 1, 0], "pivot_offset_three": [-0.20, 0, -0.02], "range": [-2.1, 0.02], "damping": 1.6 },
+      "physics": { "material": "tempered_glass_chrome", "mass_kg": 3.2, "friction": 0.35, "restitution": 0.1 }
+    },
+    {
+      "id": "washer_dispenser", "label": "Sliding Detergent Drawer", "category": "prop", "interactable": true,
+      "supported_by": null, "shape": "box", "size_m": [0.16, 0.09, 0.03], "position_three": [-0.20, 0.78, 0.070],
+      "joint": { "type": "slide", "axis_three": [0, 0, 1], "range": [0.0, 0.18], "damping": 2.4 },
+      "physics": { "material": "abs_plastic", "mass_kg": 0.45, "friction": 0.32, "restitution": 0.1 }
+    },
+    {
+      "id": "washer_controls", "label": "Washer Program Dial & Controls", "category": "prop", "interactable": true,
+      "supported_by": null, "shape": "box", "size_m": [0.07, 0.07, 0.026], "position_three": [0.04, 0.78, 0.068],
+      "joint": { "type": "hinge", "axis_three": [0, 0, 1], "range": [-2.4, 2.4], "damping": 0.4 },
+      "physics": { "material": "machined_aluminum", "mass_kg": 0.12, "friction": 0.3, "restitution": 0.1 }
+    },
+    {
+      "id": "garment_01", "label": "Indigo Cotton Shirt (garment.01)", "category": "prop", "interactable": true,
+      "supported_by": "storage_shelf", "shape": "box", "size_m": [0.28, 0.06, 0.24], "position_three": [-1.04, 0.812, -0.32],
+      "joint": { "type": "free" },
+      "physics": { "material": "woven_cotton", "mass_kg": 0.38, "friction": 0.75, "restitution": 0.05 }
+    },
+    {
+      "id": "garment_02", "label": "Crimson Knit Sweater (garment.02)", "category": "prop", "interactable": true,
+      "supported_by": "storage_shelf", "shape": "box", "size_m": [0.28, 0.065, 0.24], "position_three": [-0.70, 0.814, -0.32],
+      "joint": { "type": "free" },
+      "physics": { "material": "woven_wool", "mass_kg": 0.52, "friction": 0.78, "restitution": 0.05 }
+    },
+    {
+      "id": "detergent_bottle", "label": "Liquid Detergent Bottle (3 doses)", "category": "prop", "interactable": true,
+      "supported_by": "washer_body", "shape": "box", "size_m": [0.12, 0.24, 0.09], "position_three": [0.19, 0.982, -0.26],
+      "joint": { "type": "free" },
+      "physics": { "material": "hdpe_plastic", "mass_kg": 1.65, "friction": 0.44, "restitution": 0.12 }
+    },
+    {
+      "id": "basket", "label": "Woven Laundry Basket", "category": "prop", "interactable": true,
+      "supported_by": "tile_floor", "shape": "cylinder", "size_m": [0.42, 0.34, 0.42], "position_three": [0.76, 0.172, -0.04],
+      "joint": { "type": "free" },
+      "physics": { "material": "woven_wicker_pp", "mass_kg": 1.15, "friction": 0.58, "restitution": 0.12 }
+    }
+  ],
+  "edges": [
+    { "entity_a": "washer_door", "entity_b": "washer_controls", "label": "Interlock Safety Door Lock & Start Gate", "physics_law": "start requires door_closed; running locks door physically until rpm < 5 and drained" },
+    { "entity_a": "garment_01", "entity_b": "washer_door", "label": "Portal Clearance & Drum Loading Transfer", "physics_law": "loading/unloading garment.01 requires door_open && !door_locked" },
+    { "entity_a": "garment_02", "entity_b": "washer_door", "label": "Portal Clearance & Drum Loading Transfer", "physics_law": "loading/unloading garment.02 requires door_open && !door_locked" },
+    { "entity_a": "detergent_bottle", "entity_b": "washer_dispenser", "label": "Cap-Open Viscous Detergent Pour Into Drawer", "physics_law": "pour requires cap_open && drawer_open && doses > 0; transfers 1 dose" },
+    { "entity_a": "washer_controls", "entity_b": "washer_dispenser", "label": "Wash Cycle Consumes Detergent & Generates Drum Suds", "physics_law": "start consumes 1 drawer dose -> ContainerFluidODE suds + stain dissolution ODE" },
+    { "entity_a": "garment_01", "entity_b": "basket", "label": "Cross-Region Clean Unload Into Laundry Basket", "physics_law": "unloaded garments transfer continuously into floor basket while preserving clean/wet state" }
+  ],
+  "actions": [
+    { "id": "door_open_close", "tier": "edge", "entities": ["washer_door", "washer_controls"], "physics_law": "Spring-damped hinge (-108 deg <-> 0 deg), strictly blocked while door_locked" },
+    { "id": "door_push_slam", "tier": "node", "entities": ["washer_door"], "physics_law": "Rotational impulse swings porthole door smoothly to latch stop" },
+    { "id": "door_inspect_seal", "tier": "node", "entities": ["washer_door"], "physics_law": "Inspects EPDM rubber gasket seal integrity" },
+    { "id": "dispenser_slide", "tier": "node", "entities": ["washer_dispenser"], "physics_law": "Linear slide damper 0 <-> 0.16m along drawer tracks" },
+    { "id": "dispenser_flush_check", "tier": "node", "entities": ["washer_dispenser"], "physics_law": "Verifies water-jet siphon chamber readiness" },
+    { "id": "dispenser_nudge", "tier": "node", "entities": ["washer_dispenser"], "physics_law": "Elastic rail detent impulse" },
+    { "id": "controls_cycle_mode", "tier": "node", "entities": ["washer_controls"], "physics_law": "Rotary encoder selects Normal(40C/800rpm), Heavy(60C/1200rpm), Quick(30C/600rpm)" },
+    { "id": "controls_start_wash", "tier": "edge", "entities": ["washer_controls", "washer_door", "washer_dispenser", "garment_01", "garment_02"], "physics_law": "STRICT PRECONDITIONS: both garments loaded + detergent poured + door closed + drawer closed -> locks door, consumes dose, runs fill->agitate->spin->drain->unlock ODE!" },
+    { "id": "controls_pause_resume", "tier": "node", "entities": ["washer_controls"], "physics_law": "Brakes drum rotational inertia via viscous drag ODE" },
+    { "id": "garment1_load_drum", "tier": "edge", "entities": ["garment_01", "washer_door"], "physics_law": "Transfers garment.01 from shelf/basket through open porthole into drum" },
+    { "id": "garment1_unload_basket", "tier": "edge", "entities": ["garment_01", "basket"], "physics_law": "Transfers garment.01 from open unlocked drum into right-side laundry basket" },
+    { "id": "garment1_shake_dust", "tier": "node", "entities": ["garment_01"], "physics_law": "Elastic cloth shake impulse on shelf/basket" },
+    { "id": "garment2_load_drum", "tier": "edge", "entities": ["garment_02", "washer_door"], "physics_law": "Transfers garment.02 from shelf/basket through open porthole into drum" },
+    { "id": "garment2_unload_basket", "tier": "edge", "entities": ["garment_02", "basket"], "physics_law": "Transfers garment.02 from open unlocked drum into right-side laundry basket" },
+    { "id": "garment2_shake_dust", "tier": "node", "entities": ["garment_02"], "physics_law": "Elastic cloth shake impulse on shelf/basket" },
+    { "id": "detergent_toggle_cap", "tier": "node", "entities": ["detergent_bottle"], "physics_law": "Unscrews/screws measuring cap (precondition for pouring!)" },
+    { "id": "detergent_pour_dose", "tier": "edge", "entities": ["detergent_bottle", "washer_dispenser"], "physics_law": "Tilts bottle over open drawer; pours 1 blue surfactant dose (doses: 3->2->1->0)" },
+    { "id": "detergent_slide_top", "tier": "node", "entities": ["detergent_bottle"], "physics_law": "Coulomb friction slide across enameled washer top" },
+    { "id": "basket_slide_closer", "tier": "node", "entities": ["basket"], "physics_law": "Slides woven basket across ceramic tile floor toward porthole" },
+    { "id": "basket_rotate", "tier": "node", "entities": ["basket"], "physics_law": "Rotates basket on floor with friction damping" },
+    { "id": "basket_shake_settle", "tier": "node", "entities": ["basket"], "physics_law": "Damped rocking impulse settles garments inside basket" },
+    { "id": "combo_load_and_start_wash", "tier": "combo", "entities": ["washer_door", "garment_01", "garment_02", "washer_dispenser", "detergent_bottle", "washer_controls"], "physics_law": "Full multi-region loading + detergent dosing + interlock lock + fill/agitate/clean/spin/drain/unlock continuous cycle" },
+    { "id": "combo_unload_clean_to_basket", "tier": "combo", "entities": ["washer_door", "garment_01", "garment_02", "basket"], "physics_law": "Requires wash finished & door unlocked -> opens porthole & unloads sparkling clean garments into basket" }
+  ],
+  "mujoco_probes": [
+    { "name": "washer_door_swing_open", "entity_id": "washer_door", "probe_type": "joint_actuate", "control_value": -1.75, "duration_during_s": 0.9, "duration_post_s": 0.7 },
+    { "name": "detergent_drawer_slide_out", "entity_id": "washer_dispenser", "probe_type": "joint_actuate", "control_value": 0.15, "duration_during_s": 0.7, "duration_post_s": 0.6 },
+    { "name": "detergent_bottle_slide_on_washer", "entity_id": "detergent_bottle", "probe_type": "impulse_push", "impulse_three": [-0.32, 0.0, 0.08], "duration_during_s": 0.6, "duration_post_s": 0.8 },
+    { "name": "basket_slide_on_tile", "entity_id": "basket", "probe_type": "impulse_push", "impulse_three": [-0.40, 0.0, 0.15], "duration_during_s": 0.6, "duration_post_s": 0.8 }
+  ]
+}

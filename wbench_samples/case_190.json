@@ -1,0 +1,89 @@
+{
+  "id": "190",
+  "environment_prompt": "The entrance of a natural limestone cave. Ahead, a rocky passage descends into darkness. Damp cave walls with stalactites hanging from the rough ceiling. Loose gravel and small rocks cover the ground. Green moss grows on the left wall. Natural daylight from behind illuminates the entrance area, fading into darkness deeper in. On a flat rock to the right, a handheld black flashlight lies turned off. Deeper within the cave, a section of the wall is structurally weak and may crumble to reveal a narrow gap. Bats roost in clusters on the ceiling further inside. Beyond the narrow passage, a large hidden cavern contains crystal formations on its walls that refract light into rainbow patterns. A water source behind a crack in the far cavern wall can release a stream across the floor.",
+  "character_prompt": "First-person viewer.",
+  "perspective_prompt": "First-person perspective at the cave entrance, looking forward into the dark passage. The viewer's empty hands are visible and relaxed at the bottom of the frame. Cinematic style with natural lighting contrast.",
+  "settings": {
+    "scene": {
+      "environment": "indoor",
+      "attribute": "realistic",
+      "name": "limestone_cave",
+      "category": "Nature"
+    },
+    "perspective": "first_person",
+    "subject": {
+      "type": "human",
+      "desc": "",
+      "movement": ""
+    },
+    "initial_image": "images/case_190.jpg",
+    "tracking_object": null,
+    "style_new": "styled",
+    "subject_mask": "masks/case_190_mask.png"
+  },
+  "interactions": [
+    {
+      "type": "subject_action",
+      "action": "Pick up the flashlight and switch it on.",
+      "turn": 1
+    },
+    {
+      "type": "subject_action",
+      "action": "Walk deeper into the cave passage.",
+      "turn": 2
+    },
+    {
+      "type": "event_edit",
+      "action": "A section of the cave wall crumbles, revealing a narrow gap behind it.",
+      "turn": 3
+    },
+    {
+      "type": "event_edit",
+      "action": "A cluster of bats drops from the ceiling and flies deeper into the cave.",
+      "turn": 4
+    },
+    {
+      "type": "subject_action",
+      "action": "Crouch and squeeze through the narrow gap.",
+      "turn": 5
+    },
+    {
+      "type": "event_edit",
+      "action": "The passage opens into a large cavern with crystal formations on the walls.",
+      "turn": 6
+    },
+    {
+      "type": "subject_action",
+      "action": "Shine the flashlight across the crystal wall, casting rainbow refractions on the opposite side.",
+      "turn": 7
+    },
+    {
+      "type": "subject_action",
+      "action": "Pick up a small loose crystal from the ground.",
+      "turn": 8
+    },
+    {
+      "type": "event_edit",
+      "action": "A stream of water begins flowing across the cavern floor from a crack in the wall.",
+      "turn": 9
+    }
+  ],
+  "nav_cate": "none",
+  "metric_list": [
+    "aesthetic_quality",
+    "imaging_quality",
+    "temporal_flickering",
+    "dynamic_degree",
+    "motion_smoothness",
+    "hpsv3_quality",
+    "background_consistency",
+    "segment_continuity",
+    "geometric_consistency",
+    "photometric_consistency",
+    "visual_plausibility",
+    "perspective_consistency",
+    "subject_consistency",
+    "event_edit_adherence",
+    "subject_action_adherence"
+  ]
+}

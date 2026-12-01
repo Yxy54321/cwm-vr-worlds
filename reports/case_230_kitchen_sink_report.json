@@ -1,0 +1,146 @@
+{
+  "scene_id": "case_230_kitchen_sink",
+  "title": "WBench Case 230 \u00b7 Modern Kitchen Sink",
+  "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/case_230_kitchen_sink.spec.json",
+  "spec_sha256": "b7f48321aee4c14a867e2d4519dd891736f34f29c6a7536a4322ccc021351636",
+  "timestamp_utc": "2026-12-01T14:56:10.274794+00:00",
+  "overall_passed": true,
+  "gate1_spec_and_graph": {
+    "passed": true,
+    "errors": [],
+    "interactable_entities": 6,
+    "per_entity_interaction_counts": {
+      "sink_drain": 6,
+      "faucet": 11,
+      "strainer_basket": 6,
+      "dish_soap": 5,
+      "hand_soap": 3,
+      "potted_plant": 4
+    },
+    "under_covered_entities": [],
+    "tier_counts": {
+      "step_2_1_node_actions": 16,
+      "step_2_2_edges": 6,
+      "step_2_2_edge_actions": 4,
+      "step_2_3_combos": 3,
+      "total_actions": 23
+    }
+  },
+  "gate2_mujoco_physics": {
+    "scene_id": "case_230_kitchen_sink",
+    "mujoco_version": "3.16.0",
+    "mjcf_xml_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_230_kitchen_sink.xml",
+    "trajectories_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_230_kitchen_sink_trajectories.json",
+    "passed": true,
+    "static_equilibrium": {
+      "passed": true,
+      "duration_s": 1.6,
+      "steps_simulated": 800,
+      "nan_detected": false,
+      "initial_max_penetration_m": 0.0,
+      "final_max_penetration_m": 4e-05,
+      "max_settling_drift_m": 0.00532,
+      "per_body_drift_m": {
+        "sink_drain": 0.00532,
+        "faucet": 0.0,
+        "strainer_basket": 0.0,
+        "dish_soap": 0.00104,
+        "hand_soap": 0.00104,
+        "potted_plant": 0.00104
+      },
+      "peak_transient_speed": 0.2512,
+      "final_kinetic_energy_J": 0.0,
+      "active_contacts_at_rest": 12
+    },
+    "pre_during_post_probes": [
+      {
+        "name": "faucet_swivel_to_strainer",
+        "entity_id": "faucet",
+        "probe_type": "joint_actuate",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": -0.66,
+        "post_value": -0.66,
+        "peak_velocity": 31.8403,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 74
+      },
+      {
+        "name": "strainer_rail_slide",
+        "entity_id": "strainer_basket",
+        "probe_type": "joint_actuate",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.16518,
+        "post_value": 0.15695,
+        "peak_velocity": 1.1734,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 74
+      },
+      {
+        "name": "dish_soap_nudge_slide",
+        "entity_id": "dish_soap",
+        "probe_type": "impulse_push",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.01789,
+        "post_value": 0.01789,
+        "peak_velocity": 0.3722,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 70
+      },
+      {
+        "name": "hand_soap_gentle_drop",
+        "entity_id": "hand_soap",
+        "probe_type": "free_drop",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.0,
+        "post_value": 0.0,
+        "peak_velocity": 1.2557,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 70
+      }
+    ]
+  },
+  "gate3_html_visual_contract": {
+    "passed": true,
+    "html_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/scenes/case_230_kitchen_sink.html",
+    "checks": {
+      "imports_world_sdk": true,
+      "uses_shadow_map": true,
+      "uses_aces_tonemapping": true,
+      "uses_environment_ibl": true,
+      "registers_pairwise_edges": true,
+      "samples_continuous_telemetry": true,
+      "webxr_vr_enabled": true,
+      "has_pov_preset": true,
+      "has_closeup_presets": true
+    },
+    "camera_presets_found": [
+      "pov",
+      "hero_34",
+      "closeup_faucet",
+      "closeup_bottles",
+      "closeup_plant",
+      "top_down"
+    ],
+    "loop1_visual_checklist": [
+      "Capture clean POV (pov) with HUD hidden (H) and inspect composition/lighting/IBL.",
+      "Capture hero closeups (['closeup_faucet', 'closeup_bottles', 'closeup_plant']) to verify beveled/lathe silhouettes and zero primitive CG artifacts.",
+      "Click 'Physics & Graph' -> 'Run Full Pre->During->Post Suite' to verify all actions, negative preconditions, mid-motion invariants, and WebGL pixel-diff sync."
+    ]
+  }
+}

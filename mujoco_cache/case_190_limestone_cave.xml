@@ -1,0 +1,29 @@
+<mujoco model="case_190_limestone_cave">
+  <compiler angle="radian" inertiafromgeom="true" autolimits="true" />
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" />
+  <default>
+    <geom condim="3" solref="0.012 1.0" solimp="0.9 0.95 0.001" />
+    <joint armature="0.005" />
+  </default>
+  <worldbody>
+    <geom name="world_safety_floor" type="plane" pos="0 0 -1.2000" size="8 8 0.05" friction="0.7 0.01 0.001" />
+    <geom name="geom_cave_floor" type="box" pos="0.00000 9.50000 -0.05000" size="4.40000 12.50000 0.05000" friction="0.740 0.008 0.001" />
+    <geom name="geom_rock_ledge" type="box" pos="0.96000 0.05000 0.28000" size="0.59000 0.64000 0.28000" friction="0.550 0.008 0.001" />
+    <body name="body_flashlight" pos="0.68000 -0.06000 0.59500">
+      <freejoint name="jnt_flashlight" />
+      <geom name="geom_flashlight" type="box" pos="0 0 0" size="0.12000 0.03400 0.03400" mass="0.3600" friction="0.480 0.008 0.001" />
+    </body>
+    <body name="body_weak_wall" pos="0.00000 9.80000 0.21200">
+      <freejoint name="jnt_weak_wall" />
+      <geom name="geom_weak_wall" type="box" pos="0 0 0" size="0.23000 0.20000 0.21000" mass="38.0000" friction="0.720 0.008 0.001" />
+    </body>
+    <geom name="geom_bats" type="box" pos="0.00000 7.50000 1.85000" size="0.70000 1.10000 0.10000" friction="0.300 0.008 0.001" />
+    <geom name="geom_crystal_formations" type="box" pos="-2.35000 15.60000 1.15000" size="0.30000 1.20000 0.70000" friction="0.400 0.008 0.001" />
+    <body name="body_loose_crystal" pos="-0.68000 14.60000 0.14200">
+      <freejoint name="jnt_loose_crystal" />
+      <geom name="geom_loose_crystal" type="box" pos="0 0 0" size="0.07000 0.07000 0.14000" mass="0.3000" friction="0.450 0.008 0.001" />
+    </body>
+    <geom name="geom_water_crack" type="box" pos="0.22000 20.82000 0.58000" size="0.10000 0.06000 0.45000" friction="0.600 0.008 0.001" />
+  </worldbody>
+  <actuator />
+</mujoco>

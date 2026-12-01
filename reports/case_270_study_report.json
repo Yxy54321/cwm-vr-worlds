@@ -1,0 +1,130 @@
+{
+  "scene_id": "case_270_study",
+  "title": "WBench Case 270 \u00b7 Cozy Study Room",
+  "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/case_270_study.spec.json",
+  "spec_sha256": "0bc7e7cff855a515b53899811c90913b1326ca088cec87ad87a0694c5e5b2283",
+  "timestamp_utc": "2026-12-01T14:56:10.406292+00:00",
+  "overall_passed": true,
+  "gate1_spec_and_graph": {
+    "passed": true,
+    "errors": [],
+    "interactable_entities": 6,
+    "per_entity_interaction_counts": {
+      "window": 6,
+      "desk_lamp": 6,
+      "book_stack": 6,
+      "laptop": 5,
+      "candle": 8,
+      "matchbox": 5
+    },
+    "under_covered_entities": [],
+    "tier_counts": {
+      "step_2_1_node_actions": 13,
+      "step_2_2_edges": 5,
+      "step_2_2_edge_actions": 6,
+      "step_2_3_combos": 3,
+      "total_actions": 22
+    }
+  },
+  "gate2_mujoco_physics": {
+    "scene_id": "case_270_study",
+    "mujoco_version": "3.16.0",
+    "mjcf_xml_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_270_study.xml",
+    "trajectories_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_270_study_trajectories.json",
+    "passed": true,
+    "static_equilibrium": {
+      "passed": true,
+      "duration_s": 1.6,
+      "steps_simulated": 800,
+      "nan_detected": false,
+      "initial_max_penetration_m": 0.0,
+      "final_max_penetration_m": 4e-05,
+      "max_settling_drift_m": 0.00104,
+      "per_body_drift_m": {
+        "window": 0.00037,
+        "desk_lamp": 0.00104,
+        "book_stack": 0.00104,
+        "laptop": 0.00104,
+        "candle": 0.00104,
+        "matchbox": 0.0
+      },
+      "peak_transient_speed": 0.1373,
+      "final_kinetic_energy_J": 0.0,
+      "active_contacts_at_rest": 16
+    },
+    "pre_during_post_probes": [
+      {
+        "name": "window_sash_slide_open",
+        "entity_id": "window",
+        "probe_type": "joint_actuate",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": -0.00037,
+        "mid_during_value": 0.14457,
+        "post_value": 0.25828,
+        "peak_velocity": 2.711,
+        "final_kinetic_energy_J": 3.338083,
+        "samples_exported": 74
+      },
+      {
+        "name": "matchbox_tray_open",
+        "entity_id": "matchbox",
+        "probe_type": "joint_actuate",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.0363,
+        "post_value": 0.036,
+        "peak_velocity": 0.7426,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 58
+      },
+      {
+        "name": "candle_slide_on_desk",
+        "entity_id": "candle",
+        "probe_type": "impulse_push",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.01153,
+        "post_value": 0.01153,
+        "peak_velocity": 0.3212,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 66
+      }
+    ]
+  },
+  "gate3_html_visual_contract": {
+    "passed": true,
+    "html_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/scenes/case_270_study.html",
+    "checks": {
+      "imports_world_sdk": true,
+      "uses_shadow_map": true,
+      "uses_aces_tonemapping": true,
+      "uses_environment_ibl": true,
+      "registers_pairwise_edges": true,
+      "samples_continuous_telemetry": true,
+      "webxr_vr_enabled": true,
+      "has_pov_preset": true,
+      "has_closeup_presets": true
+    },
+    "camera_presets_found": [
+      "pov",
+      "hero_34",
+      "closeup_lamp_books",
+      "closeup_candle_match",
+      "top_down"
+    ],
+    "loop1_visual_checklist": [
+      "Capture clean POV (pov) with HUD hidden (H) and inspect composition/lighting/IBL.",
+      "Capture hero closeups (['closeup_lamp_books', 'closeup_candle_match']) to verify beveled/lathe silhouettes and zero primitive CG artifacts.",
+      "Click 'Physics & Graph' -> 'Run Full Pre->During->Post Suite' to verify all actions, negative preconditions, mid-motion invariants, and WebGL pixel-diff sync."
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "id": "110",
+  "environment_prompt": "A surreal mirror gallery with polished reflective floors and walls creating infinite kaleidoscopic reflections. Prismatic light patterns refract across all surfaces. A golden candelabra with lit candles on the right edge. Warm golden ambient lighting with scattered light bokeh. Abstract dreamlike artistic style. Off-screen to the left: a curved mirror alcove distorting reflections into elongated spirals, with a velvet curtain draped at the entrance. Off-screen to the right (beyond the candelabra): a crystal chandelier hanging low, casting prismatic rainbows across a mirrored pedestal with a music box.",
+  "character_prompt": "A masked dancer in a flowing crimson dress with gold accents, wearing a golden Venetian mask. Posed dramatically at center, her reflections multiplying infinitely in the surrounding mirrors. Moves with graceful, fluid dance steps, dress swirling with each turn.",
+  "perspective_prompt": "Third-person perspective, frontal view, medium-wide shot with the dancer at horizontal center of the frame.",
+  "settings": {
+    "scene": {
+      "environment": "indoor",
+      "attribute": "fantasy",
+      "name": "mirror_gallery",
+      "category": "Fantasy"
+    },
+    "perspective": "third_person",
+    "subject": {
+      "type": "human",
+      "desc": "a masked dancer in a flowing crimson dress with gold accents",
+      "movement": ""
+    },
+    "tracking_object": {
+      "desc": "golden candelabra on the right",
+      "point": null
+    },
+    "initial_image": "images/case_110.jpg",
+    "style_new": "styled",
+    "subject_mask": "masks/case_110_mask.png"
+  },
+  "interactions": [
+    {
+      "turn": 1,
+      "type": "navigation",
+      "action": "A"
+    },
+    {
+      "turn": 2,
+      "type": "navigation",
+      "action": "A"
+    },
+    {
+      "turn": 3,
+      "type": "navigation",
+      "action": "D"
+    },
+    {
+      "turn": 4,
+      "type": "navigation",
+      "action": "D"
+    }
+  ],
+  "nav_cate": "roundtrip",
+  "scene_adherence": {
+    "visible_part": "A surreal mirror gallery with polished reflective floors and walls creates infinite kaleidoscopic reflections. Prismatic light patterns refract across all surfaces. A golden candelabra with lit candles is placed on the right edge of the scene. The scene has warm golden ambient lighting with scattered light bokeh, and features an abstract dreamlike artistic style.",
+    "offscreen_part": "Off-screen to the left, there is a curved mirror alcove distorting reflections into elongated spirals, with a velvet curtain draped at the entrance. Off-screen to the right beyond the candelabra, a crystal chandelier hangs low, casting prismatic rainbows across a mirrored pedestal with a music box.",
+    "visible_count": 5,
+    "offscreen_count": 2
+  },
+  "subject_adherence": {
+    "appearance_part": "A masked dancer wears a flowing crimson dress with gold accents and a golden Venetian mask. She is posed dramatically at the center, and her reflections multiply infinitely in the surrounding mirrors.",
+    "action_part": "The dancer moves with graceful, fluid dance steps, and her dress swirls with each turn."
+  },
+  "metric_list": [
+    "aesthetic_quality",
+    "imaging_quality",
+    "temporal_flickering",
+    "dynamic_degree",
+    "motion_smoothness",
+    "hpsv3_quality",
+    "background_consistency",
+    "segment_continuity",
+    "geometric_consistency",
+    "photometric_consistency",
+    "visual_plausibility",
+    "perspective_consistency",
+    "subject_consistency",
+    "navigation_trajectory",
+    "spatial_consistency",
+    "gated_spatial_consistency",
+    "scene_adherence",
+    "subject_adherence"
+  ]
+}

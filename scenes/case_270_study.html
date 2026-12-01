@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WBench Case 270 — Cozy Study Room (CWM-Harness v2)</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #04060b; width: 100%; height: 100%; }
+  canvas { display: block; }
+  #crosshair-tip {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 15, 22, 0.78); color: #dce4f2; padding: 6px 14px; border-radius: 999px;
+    font: 11.5px -apple-system, BlinkMacSystemFont, sans-serif; border: 1px solid rgba(255,255,255,0.13);
+    pointer-events: none; transition: opacity 0.2s;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="crosshair-tip">Click Lamp, Books, Laptop, Matchbox, Candle, or Window directly · Drag to orbit · Press H to hide HUD</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
+import { UniversalVRRig } from '../harness/vr_rig.js';
+
+// ============================================================================
+// 1. RENDERER, SCENE & COZY NIGHT STUDY IBL (LOOP 1 PHOTOREALISM)
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.14;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#050811');
+scene.fog = new THREE.FogExp2('#060810', 0.08);
+
+// Warm-vs-Cool Study Environment IBL for realistic brass & brushed aluminum highlights
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#0f1219');
+  const warmGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ color: '#ffb866' }));
+  warmGlow.position.set(-4.0, 1.5, -1.0); warmGlow.rotation.y = Math.PI / 2; envScene.add(warmGlow);
+  const nightWin = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 4.0), new THREE.MeshBasicMaterial({ color: '#395a8a' }));
+  nightWin.position.set(0, 2.0, -4.5); envScene.add(nightWin);
+  const deskBounce = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ color: '#382010' }));
+  deskBounce.position.set(0, -3.0, 0); deskBounce.rotation.x = -Math.PI / 2; envScene.add(deskBounce);
+  scene.environment = pmrem.fromScene(envScene, 0.045).texture;
+  pmrem.dispose();
+}
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.03, 40);
+camera.position.set(0.0, 0.39, 1.22);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0.0, 0.21, -0.18);
+controls.minDistance = 0.30;
+controls.maxDistance = 3.0;
+controls.maxPolarAngle = Math.PI * 0.52;
+controls.update();
+
+// ============================================================================
+// 2. HARNESS SDK & CONTINUOUS PHYSICAL STATE
+// ============================================================================
+const harness = new WorldHarnessSDK({
+  title: 'Case 270 · Cozy Study Room (v3)',
+  description: 'Loop 1 turned brass/walnut/wax PBR + Loop 2 3-tier interaction graph + Sub-Loop 2P electrical, thermal ignition, wax melt & aerodynamic wind draft physics.',
+  scene, camera, renderer, controls,
+  initialState: {
+    grid_power: true,
+    lamp_plugged: true,
+    lamp_switch: true,
+    lamp_lit: true,
+    lamp_shade_tilt_deg: 0,
+    laptop_open: true,
+    laptop_awake: true,
+    laptop_brightness: 1.0,
+    laptop_battery_pct: 94.0,
+    window_sash_open: 0.0,        // 0 (closed) .. 1 (open) -> drives indoor draft!
+    curtains_open: 0.72,          // 0.15 (drawn) .. 1.0 (wide open)
+    clouds_clear: false,
+    wind_draft_mps: 0.0,          // continuous aerodynamic velocity at candle!
+    top_book_open: false,
+    matchbox_tray_open: 0.32,     // must be >= 0.25 to extract a match!
+    matches_remaining: 14,
+    match_state: 'in_box',        // 'in_box' | 'lit' | 'extinguished'
+    match_length_frac: 1.0,       // burns down continuously 1.0 -> 0.2
+    candle_wick_temp_c: 22.0,     // thermal ignition ODE -> ignites >= 240°C!
+    candle_lit: false,
+    candle_wax_pool_mm: 0.0       // continuous wax melting ODE
+  }
+});
+
+harness.registerCameraPreset('pov', { position: [0.0, 0.39, 1.22], target: [0.0, 0.21, -0.18], fov: 50 });
+harness.registerCameraPreset('hero_34', { position: [0.84, 0.56, 1.18], target: [-0.04, 0.20, -0.14], fov: 44 });
+harness.registerCameraPreset('closeup_lamp_books', { position: [-0.08, 0.34, 0.62], target: [-0.54, 0.19, -0.02], fov: 42 });
+harness.registerCameraPreset('closeup_candle_match', { position: [0.16, 0.25, 0.56], target: [0.36, 0.11, 0.10], fov: 38 });
+harness.registerCameraPreset('top_down', { position: [0.0, 1.65, 0.38], target: [0.0, 0.0, -0.04], fov: 46 });
+
+// ============================================================================
+// 3. COUPLED PBR MATERIALS & CUSTOM TEXTURES
+// ============================================================================
+const walnutSet = ProceduralTextures.woodSet({ base: '#5a2e13', grain: '#240f04', highlight: '#854a21' });
+walnutSet.map.repeat.set(2.4, 1.3);
+walnutSet.roughnessMap.repeat.set(2.4, 1.3);
+const deskMat = new THREE.MeshPhysicalMaterial({
+  map: walnutSet.map, roughnessMap: walnutSet.roughnessMap, bumpMap: walnutSet.bumpMap, bumpScale: 0.004,
+  roughness: 0.58, metalness: 0.04, clearcoat: 0.42, clearcoatRoughness: 0.26
+});
+
+const darkOakSet = ProceduralTextures.woodSet({ base: '#2f180b', grain: '#170a03', highlight: '#4a2713' });
+darkOakSet.map.repeat.set(1.5, 2.2);
+const shelfMat = new THREE.MeshStandardMaterial({
+  map: darkOakSet.map, roughnessMap: darkOakSet.roughnessMap, bumpMap: darkOakSet.bumpMap, bumpScale: 0.003,
+  roughness: 0.72, metalness: 0.03
+});
+
+const antiqueBrassMat = new THREE.MeshStandardMaterial({
+  color: '#cfa042', roughness: 0.24, metalness: 0.92, envMapIntensity: 1.25
+});
+
+const alumSet = ProceduralTextures.brushedSteelSet({ base: '#bec4cc', dark: '#8d949e' });
+const laptopBodyMat = new THREE.MeshStandardMaterial({
+  map: alumSet.map, roughnessMap: alumSet.roughnessMap, roughness: 0.48, metalness: 0.88, envMapIntensity: 1.1
+});
+
+function makeLinenShadeTex() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  // Natural vertical luminance gradient (warm hot band near interior bulb!)
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#c68a42');
+  g.addColorStop(0.45, '#f5c97a');
+  g.addColorStop(0.75, '#f0b65e');
+  g.addColorStop(1, '#bd7e35');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  // Subtle woven linen slub threads
+  for (let i = 0; i < 256; i += 2) {
+    ctx.fillStyle = i % 4 === 0 ? 'rgba(92,52,16,0.16)' : 'rgba(255,232,185,0.12)';
+    ctx.fillRect(i, 0, 1, 256);
+    ctx.fillRect(0, i, 256, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeLaptopScreenTex() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 320;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(256, 145, 25, 256, 160, 285);
+  grad.addColorStop(0, '#e5effa'); grad.addColorStop(0.6, '#b0c9e3'); grad.addColorStop(1, '#6f8eb0');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 320);
+  // Soft translucent taskbar
+  ctx.fillStyle = 'rgba(15, 22, 33, 0.86)';
+  ctx.fillRect(0, 296, 512, 24);
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = ['#60a5fa', '#34d399', '#fbbf24', '#f87171', '#c084fc', '#e2e8f0'][i];
+    ctx.beginPath(); ctx.arc(20 + i * 18, 308, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#cbd5e1'; ctx.font = '11px monospace'; ctx.fillText('23:42', 466, 312);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeKeyboardTex() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 192;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#111419'; ctx.fillRect(0, 0, 512, 192);
+  ctx.fillStyle = '#242933';
+  for (let r = 0; r < 6; r++) {
+    const cols = r === 5 ? 9 : 14;
+    const kw = (496 - (cols - 1) * 4) / cols;
+    for (let col = 0; col < cols; col++) {
+      let x = 8 + col * (kw + 4), w = kw;
+      if (r === 5 && col === 4) w = kw * 2.4;
+      ctx.beginPath(); ctx.roundRect(x, 8 + r * 30, w, 24, 3); ctx.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makePrintedPageTex() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 320;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e7dbc0'; ctx.fillRect(0, 0, 256, 320);
+  ctx.fillStyle = '#3a2d1f';
+  ctx.font = 'bold 14px Georgia, serif'; ctx.fillText('CHAPTER IV · OPTICS', 28, 42);
+  ctx.fillStyle = 'rgba(55,42,28,0.65)';
+  for (let y = 66; y < 292; y += 11) {
+    ctx.fillRect(28, y, 165 + Math.sin(y * 1.7) * 32, 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeMatchboxTopTex() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 160;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#efe2c2'; ctx.fillRect(0, 0, 256, 160);
+  ctx.fillStyle = '#b43524'; ctx.fillRect(14, 14, 228, 132);
+  ctx.strokeStyle = '#e6c278'; ctx.lineWidth = 4; ctx.strokeRect(24, 24, 208, 112);
+  ctx.fillStyle = '#f2d99c'; ctx.font = 'bold 24px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('SAFETY', 128, 76);
+  ctx.font = '15px Georgia, serif'; ctx.fillText('MATCHES · EST. 1894', 128, 108);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeRoundedShape(w, h, r) {
+  const s = new THREE.Shape();
+  const x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+// ============================================================================
+// 4. ARCHITECTURE: BEVELED DESK, OPERABLE WINDOW, CURTAINS, NIGHT SKY, BOOKSHELVES
+// ============================================================================
+const deskGroup = new THREE.Group();
+const deskShape = makeRoundedShape(1.80, 0.88, 0.016);
+const deskGeo = new THREE.ExtrudeGeometry(deskShape, { depth: 0.048, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 4 });
+deskGeo.rotateX(Math.PI / 2);
+const deskTop = new THREE.Mesh(deskGeo, deskMat);
+deskTop.position.set(0, -0.008, 0.04); // Top surface sits exactly at y = 0.0!
+deskTop.receiveShadow = true; deskTop.castShadow = true;
+deskGroup.add(deskTop);
+for (const lx of [-0.78, 0.78]) {
+  for (const lz of [-0.32, 0.36]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.74, 0.065), shelfMat);
+    leg.position.set(lx, -0.42, lz); deskGroup.add(leg);
+  }
+}
+scene.add(deskGroup);
+harness.registerEntity('desk', {
+  object3D: deskTop, category: 'surface', label: 'Varnished Walnut Desk',
+  physics: { material: 'varnished_walnut', mass_kg: 46, friction: 0.42, roughness: 0.34 }
+});
+
+// Back Wall with Window Recess
+const backWallZ = -0.58;
+const wallMat = new THREE.MeshStandardMaterial({ color: '#1b1c22', roughness: 0.92 });
+for (const [w, h, x, y] of [[1.6, 2.6, -1.35, 0.65], [1.6, 2.6, 1.35, 0.65], [1.2, 0.72, 0, -0.22], [1.2, 0.7, 0, 1.62]]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), wallMat);
+  m.position.set(x, y, backWallZ); m.receiveShadow = true; scene.add(m);
+}
+
+// Operable Window (Sliding Lower Sash + Drapable Pleated Curtains!)
+const windowGroup = new THREE.Group();
+const frameMat = new THREE.MeshStandardMaterial({ color: '#3b332c', roughness: 0.66 });
+const sill = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.042, 0.18), frameMat);
+sill.position.set(0, 0.14, backWallZ + 0.02); sill.receiveShadow = true; windowGroup.add(sill);
+
+// Upper fixed sash + sliding lower sash!
+const upperMullionV = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.58, 0.045), frameMat);
+upperMullionV.position.set(0, 1.02, backWallZ - 0.015); upperMullionV.castShadow = true; windowGroup.add(upperMullionV);
+const upperBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.034, 0.045), frameMat);
+upperBar.position.set(0, 0.74, backWallZ - 0.015); upperBar.castShadow = true; windowGroup.add(upperBar);
+
+const lowerSashGroup = new THREE.Group();
+const lowMullionV = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.58, 0.042), frameMat);
+lowMullionV.position.set(0, 0.44, backWallZ + 0.012); lowMullionV.castShadow = true; lowerSashGroup.add(lowMullionV);
+const lowTopBar = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.030, 0.042), frameMat);
+lowTopBar.position.set(0, 0.72, backWallZ + 0.012); lowTopBar.castShadow = true; lowerSashGroup.add(lowTopBar);
+const lowBotBar = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.034, 0.042), frameMat);
+lowBotBar.position.set(0, 0.17, backWallZ + 0.012); lowBotBar.castShadow = true; lowerSashGroup.add(lowBotBar);
+const glassMat = new THREE.MeshPhysicalMaterial({ color: '#8ab4e0', transparent: true, opacity: 0.08, roughness: 0.06, metalness: 0.05 });
+const lowerGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.55), glassMat);
+lowerGlass.position.set(0, 0.44, backWallZ + 0.012); lowerSashGroup.add(lowerGlass);
+windowGroup.add(lowerSashGroup);
+
+// Brass Curtain Rod + Pleated Cloth Curtains (positioned cleanly in front of windowsill!)
+const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 1.38, 12), antiqueBrassMat);
+rod.rotation.z = Math.PI / 2; rod.position.set(0, 1.34, backWallZ + 0.135); windowGroup.add(rod);
+
+const curtainMat = new THREE.MeshStandardMaterial({ color: '#9c907f', roughness: 0.90, side: THREE.DoubleSide });
+function makePleatedCurtain(side) {
+  const g = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(0.46, 1.24, 22, 16);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    const wave = Math.sin(x * 46) * 0.024 * (1.0 - (y + 0.62) * 0.25);
+    p.setZ(i, wave);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, curtainMat);
+  m.position.set(-side * 0.23, -0.62, 0);
+  m.castShadow = true; m.receiveShadow = true;
+  g.add(m);
+  g.position.set(side * 0.62, 1.34, backWallZ + 0.130);
+  return g;
+}
+const curtainL = makePleatedCurtain(-1);
+const curtainR = makePleatedCurtain(1);
+windowGroup.add(curtainL, curtainR);
+scene.add(windowGroup);
+
+harness.registerEntity('window', {
+  object3D: windowGroup, category: 'architecture', label: 'Operable Night Window & Curtains', interactable: true,
+  physics: { material: 'wood_sash_and_linen', ior: 1.52, max_draft_mps: 2.2 }
+});
+
+// Midnight Sky, Tree Silhouettes, Luminous Moon & Soft Clouds
+const skyPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.5), new THREE.MeshBasicMaterial({ color: '#081020' }));
+skyPlane.position.set(0, 0.85, -1.65); scene.add(skyPlane);
+// Distant dark tree silhouettes at window bottom (signature mood from case_270.jpg!)
+const treeMat = new THREE.MeshBasicMaterial({ color: '#04070e' });
+for (let i = 0; i < 9; i++) {
+  const tr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18 + (i % 3) * 0.07, 1), treeMat);
+  tr.position.set(-0.72 + i * 0.18, 0.24 + (i % 2) * 0.08, -1.52);
+  scene.add(tr);
+}
+const moonMesh = new THREE.Mesh(new THREE.CircleGeometry(0.105, 32), new THREE.MeshBasicMaterial({ color: '#eff6ff' }));
+moonMesh.position.set(-0.16, 0.94, -1.55); scene.add(moonMesh);
+const moonHalo = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.95, 0.95),
+  new THREE.MeshBasicMaterial({ map: ProceduralTextures.radialGlow('rgba(210,232,255,0.78)', 'rgba(110,160,235,0.22)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+moonHalo.position.set(-0.16, 0.94, -1.56); scene.add(moonHalo);
+
+const cloudGroup = new THREE.Group();
+const cloudMat = new THREE.MeshBasicMaterial({ map: ProceduralTextures.radialGlow('rgba(14,22,38,0.95)', 'rgba(14,22,38,0.58)'), transparent: true, depthWrite: false });
+for (let i = 0; i < 6; i++) {
+  const puff = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.38), cloudMat);
+  puff.position.set(-0.36 + i * 0.14, 0.92 + Math.sin(i * 1.3) * 0.06, -1.42 + i * 0.004);
+  cloudGroup.add(puff);
+}
+scene.add(cloudGroup);
+
+// Soft Fresnel Volumetric Moonlight Shaft
+const moonBeamMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uOpacity: { value: 0.0 }, uColor: { value: new THREE.Color('#9ec4ff') } },
+  vertexShader: `varying vec2 vUv; varying vec3 vNormal; varying vec3 vViewPos;
+    void main(){ vUv=uv; vNormal=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vViewPos=-mv.xyz; gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `uniform float uOpacity; uniform vec3 uColor; varying vec2 vUv; varying vec3 vNormal; varying vec3 vViewPos;
+    void main(){ float e=pow(abs(dot(normalize(vNormal),normalize(vViewPos))),2.2); float f=smoothstep(0.0,0.35,vUv.y)*smoothstep(1.0,0.25,vUv.y); gl_FragColor=vec4(uColor, e*f*uOpacity); }`
+});
+const moonBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.62, 2.0, 28, 1, true), moonBeamMat);
+moonBeam.position.set(0.06, 0.44, -0.08); moonBeam.rotation.set(Math.PI * 0.34, 0, -0.14);
+scene.add(moonBeam);
+
+// Floor-to-Ceiling Carved Bookshelves
+const bookColors = ['#6b241d', '#1f3b2c', '#263854', '#5c3c1e', '#4d2b3f', '#735327', '#2f2f35', '#7d3a24'];
+function buildBookshelf(xPos, rotY) {
+  const g = new THREE.Group();
+  const frameW = 1.05, frameH = 2.0, depth = 0.26;
+  const back = new THREE.Mesh(new THREE.BoxGeometry(frameW, frameH, 0.025), shelfMat);
+  back.position.set(0, 0.55, -depth / 2); back.receiveShadow = true; g.add(back);
+  for (const sx of [-frameW / 2, frameW / 2]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.036, frameH, depth), shelfMat);
+    side.position.set(sx, 0.55, 0); side.castShadow = true; side.receiveShadow = true; g.add(side);
+  }
+  let seed = Math.abs(Math.round(xPos * 100)) + 17;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (const sy of [-0.15, 0.16, 0.48, 0.80, 1.12, 1.44]) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(frameW, 0.028, depth), shelfMat);
+    plank.position.set(0, sy, 0); plank.castShadow = true; plank.receiveShadow = true; g.add(plank);
+    if (sy < 1.35) {
+      let bx = -frameW / 2 + 0.04;
+      while (bx < frameW / 2 - 0.06) {
+        const bw = 0.025 + rand() * 0.026, bh = 0.17 + rand() * 0.095, bd = 0.15 + rand() * 0.05;
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), new THREE.MeshStandardMaterial({ color: bookColors[Math.floor(rand() * bookColors.length)], roughness: 0.74 }));
+        bk.position.set(bx + bw / 2, sy + 0.014 + bh / 2, 0.02);
+        bk.castShadow = true; bk.receiveShadow = true; g.add(bk);
+        bx += bw + 0.004 + rand() * 0.007;
+      }
+    }
+  }
+  g.position.set(xPos, 0, -0.45); g.rotation.y = rotY;
+  scene.add(g);
+  return g;
+}
+buildBookshelf(-1.10, 0.14);
+buildBookshelf(1.10, -0.14);
+
+// ============================================================================
+// 5. SCULPTED HERO DESK PROPS (ZERO PRIMITIVE LOOK + CONTACT AO!)
+// ============================================================================
+
+// --- 5A. Turned Antique Brass Desk Lamp (LatheGeometry + Dangling Pull Chain!) ---
+const lampGroup = new THREE.Group();
+lampGroup.position.set(-0.50, 0.0, -0.16);
+const lampProfile = [
+  new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.084, 0.0), new THREE.Vector2(0.082, 0.010),
+  new THREE.Vector2(0.068, 0.018), new THREE.Vector2(0.062, 0.028), new THREE.Vector2(0.032, 0.042),
+  new THREE.Vector2(0.016, 0.065), new THREE.Vector2(0.015, 0.145), new THREE.Vector2(0.028, 0.165),
+  new THREE.Vector2(0.016, 0.185), new THREE.Vector2(0.022, 0.215), new THREE.Vector2(0.015, 0.245),
+  new THREE.Vector2(0.024, 0.268), new THREE.Vector2(0.012, 0.285)
+];
+const lampStand = new THREE.Mesh(new THREE.LatheGeometry(lampProfile, 36), antiqueBrassMat);
+lampStand.castShadow = true; lampStand.receiveShadow = true;
+lampGroup.add(lampStand);
+
+// Tiltable Conical Woven Linen Shade Pivot
+const shadePivot = new THREE.Group();
+shadePivot.position.set(0, 0.30, 0);
+const shadeTex = makeLinenShadeTex();
+const lampShadeMat = new THREE.MeshStandardMaterial({
+  map: shadeTex, color: '#f5ce88', emissiveMap: shadeTex, emissive: '#ff9c38', emissiveIntensity: 1.55,
+  roughness: 0.88, side: THREE.DoubleSide
+});
+const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.160, 0.20, 36, 1, true), lampShadeMat);
+lampShade.position.y = 0.045; lampShade.castShadow = true; shadePivot.add(lampShade);
+// Brass trim rings at top & bottom of shade
+const topTrim = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.0025, 8, 36), antiqueBrassMat);
+topTrim.rotation.x = Math.PI / 2; topTrim.position.y = 0.145; shadePivot.add(topTrim);
+const botTrim = new THREE.Mesh(new THREE.TorusGeometry(0.160, 0.0025, 8, 36), antiqueBrassMat);
+botTrim.rotation.x = Math.PI / 2; botTrim.position.y = -0.055; shadePivot.add(botTrim);
+const lampBulbMat = new THREE.MeshBasicMaterial({ color: '#fff3d1' });
+const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), lampBulbMat);
+shadePivot.add(lampBulb);
+lampGroup.add(shadePivot);
+
+// Pendulum Brass Pull-Chain
+const pullChainPivot = new THREE.Group();
+pullChainPivot.position.set(0.042, 0.26, 0.028);
+const chainStem = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 0.095, 8), antiqueBrassMat);
+chainStem.position.y = -0.048; pullChainPivot.add(chainStem);
+const acornBead = new THREE.Mesh(new THREE.SphereGeometry(0.006, 12, 10), antiqueBrassMat);
+acornBead.scale.set(0.85, 1.35, 0.85); acornBead.position.y = -0.096; pullChainPivot.add(acornBead);
+lampGroup.add(pullChainPivot);
+
+const lampAO = ProceduralTextures.makeContactShadow({ radiusX: 0.105, radiusZ: 0.105, opacity: 0.45 });
+lampAO.position.y = 0.001; lampGroup.add(lampAO);
+scene.add(lampGroup);
+
+harness.registerEntity('desk_lamp', {
+  object3D: lampGroup, category: 'prop', label: 'Turned Brass Desk Lamp', supportedBy: 'desk', interactable: true,
+  physics: { material: 'turned_brass_and_linen', mass_kg: 2.3, power_watts: 40, roughness: 0.24, metalness: 0.92 }
+});
+
+// --- 5B. Sculpted Antique Leather Hardcover Book Stack (Top Book Opens!) ---
+const bookStackGroup = new THREE.Group();
+bookStackGroup.position.set(-0.56, 0.0, 0.16);
+const pageBlockMat = new THREE.MeshStandardMaterial({ color: '#dcd0b4', roughness: 0.88 });
+const pageTextMat = new THREE.MeshStandardMaterial({ map: makePrintedPageTex(), roughness: 0.85 });
+
+const stackSpecs = [
+  { w: 0.245, h: 0.036, d: 0.175, col: '#5c231c', rot: 0.06 },
+  { w: 0.228, h: 0.030, d: 0.165, col: '#1f3829', rot: -0.04 },
+  { w: 0.218, h: 0.032, d: 0.160, col: '#3a2b21', rot: 0.08 },
+  { w: 0.210, h: 0.034, d: 0.155, col: '#6d3e1e', rot: 0.02, isTop: true }
+];
+let curY = 0;
+let topBookGroup = null, topCoverPivot = null;
+for (const sp of stackSpecs) {
+  const bG = new THREE.Group();
+  const leatherMat = new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.64, metalness: 0.05 });
+  const pages = new THREE.Mesh(new THREE.BoxGeometry(sp.w - 0.010, sp.h - 0.008, sp.d - 0.010), sp.isTop ? [pageBlockMat, pageBlockMat, pageTextMat, pageBlockMat, pageBlockMat, pageBlockMat] : pageBlockMat);
+  bG.add(pages);
+  const botC = new THREE.Mesh(new THREE.BoxGeometry(sp.w, 0.0045, sp.d), leatherMat);
+  botC.position.y = -sp.h / 2 + 0.0022; botC.castShadow = true; botC.receiveShadow = true; bG.add(botC);
+  // Rounded leather spine + raised antique gold bands!
+  const spineCyl = new THREE.Mesh(new THREE.CylinderGeometry(sp.h / 2, sp.h / 2, sp.w, 12, 1, false, 0, Math.PI), leatherMat);
+  spineCyl.rotation.z = Math.PI / 2; spineCyl.position.z = sp.d / 2 - 0.003; spineCyl.castShadow = true; bG.add(spineCyl);
+  for (const gx of [-sp.w * 0.34, -sp.w * 0.14, sp.w * 0.14, sp.w * 0.34]) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(sp.h / 2 + 0.0008, 0.0016, 6, 12, Math.PI), antiqueBrassMat);
+    rib.rotation.y = Math.PI / 2; rib.position.set(gx, 0, sp.d / 2 - 0.003); bG.add(rib);
+  }
+  if (sp.isTop) {
+    topCoverPivot = new THREE.Group();
+    topCoverPivot.position.set(0, sp.h / 2 - 0.002, sp.d / 2 - 0.004);
+    const topC = new THREE.Mesh(new THREE.BoxGeometry(sp.w, 0.0045, sp.d), leatherMat);
+    topC.position.set(0, 0, -sp.d / 2 + 0.004); topC.castShadow = true; topC.receiveShadow = true;
+    topCoverPivot.add(topC);
+    bG.add(topCoverPivot);
+    topBookGroup = bG;
+  } else {
+    const topC = new THREE.Mesh(new THREE.BoxGeometry(sp.w, 0.0045, sp.d), leatherMat);
+    topC.position.y = sp.h / 2 - 0.0022; topC.castShadow = true; topC.receiveShadow = true; bG.add(topC);
+  }
+  bG.position.y = curY + sp.h / 2; bG.rotation.y = sp.rot; curY += sp.h;
+  bookStackGroup.add(bG);
+}
+const bookAO = ProceduralTextures.makeContactShadow({ radiusX: 0.16, radiusZ: 0.12, opacity: 0.48 });
+bookAO.position.y = 0.001; bookStackGroup.add(bookAO);
+scene.add(bookStackGroup);
+
+harness.registerEntity('book_stack', {
+  object3D: bookStackGroup, category: 'prop', label: 'Antique Hardcover Books', supportedBy: 'desk', interactable: true,
+  physics: { material: 'tooled_leather_and_rag_paper', mass_kg: 3.6, friction: 0.62 }
+});
+
+// --- 5C. Beveled Unibody Aluminum Laptop ---
+const laptopGroup = new THREE.Group();
+laptopGroup.position.set(-0.02, 0.0, 0.03);
+const lpBaseGeo = new THREE.ExtrudeGeometry(makeRoundedShape(0.352, 0.238, 0.012), {
+  depth: 0.008, bevelEnabled: true, bevelThickness: 0.0025, bevelSize: 0.003, bevelSegments: 3
+});
+lpBaseGeo.rotateX(Math.PI / 2);
+const laptopBase = new THREE.Mesh(lpBaseGeo, laptopBodyMat);
+laptopBase.position.y = 0.0105; laptopBase.castShadow = true; laptopBase.receiveShadow = true;
+laptopGroup.add(laptopBase);
+
+const kbMesh = new THREE.Mesh(new THREE.BoxGeometry(0.296, 0.0015, 0.108), new THREE.MeshStandardMaterial({ map: makeKeyboardTex(), roughness: 0.58 }));
+kbMesh.position.set(0, 0.0132, -0.024); laptopGroup.add(kbMesh);
+const trackpad = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.0012, 0.068), new THREE.MeshStandardMaterial({ color: '#9ca3ad', roughness: 0.28, metalness: 0.72 }));
+trackpad.position.set(0, 0.0132, 0.072); laptopGroup.add(trackpad);
+
+const laptopLidPivot = new THREE.Group();
+laptopLidPivot.position.set(0, 0.013, -0.116);
+const lpLidGeo = new THREE.ExtrudeGeometry(makeRoundedShape(0.352, 0.228, 0.010), {
+  depth: 0.004, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 3
+});
+const lidBack = new THREE.Mesh(lpLidGeo, laptopBodyMat);
+lidBack.position.set(0, 0.116, -0.005); lidBack.castShadow = true; laptopLidPivot.add(lidBack);
+const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.346, 0.224, 0.002), new THREE.MeshStandardMaterial({ color: '#0f1116', roughness: 0.32 }));
+bezel.position.set(0, 0.116, 0.001); laptopLidPivot.add(bezel);
+const screenTex = makeLaptopScreenTex();
+const laptopScreenMat = new THREE.MeshStandardMaterial({
+  map: screenTex, emissiveMap: screenTex, emissive: '#cde2ff', emissiveIntensity: 0.92, roughness: 0.62
+});
+const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.322, 0.200), laptopScreenMat);
+screenMesh.position.set(0, 0.118, 0.0026); laptopLidPivot.add(screenMesh);
+laptopLidPivot.rotation.x = -0.15;
+laptopGroup.add(laptopLidPivot);
+
+const lpAO = ProceduralTextures.makeContactShadow({ radiusX: 0.21, radiusZ: 0.15, opacity: 0.44 });
+lpAO.position.y = 0.001; laptopGroup.add(lpAO);
+scene.add(laptopGroup);
+
+harness.registerEntity('laptop', {
+  object3D: laptopGroup, category: 'prop', label: 'Unibody Aluminum Laptop', supportedBy: 'desk', interactable: true,
+  physics: { material: 'anodized_aluminum_6061', mass_kg: 1.58, battery_wh: 68 }
+});
+
+// --- 5D. Sculpted Translucent Melted Pillar Candle (LatheGeometry + Draft-Bending Flame!) ---
+const candleGroup = new THREE.Group();
+candleGroup.position.set(0.37, 0.0, 0.02);
+// Lathe profile with gentle organic wax belly and concave melted pool cup at top!
+const waxProfile = [
+  new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.045, 0.0),
+  new THREE.Vector2(0.0465, 0.045), new THREE.Vector2(0.045, 0.115),
+  new THREE.Vector2(0.044, 0.150), new THREE.Vector2(0.040, 0.155),
+  new THREE.Vector2(0.032, 0.150), new THREE.Vector2(0.018, 0.145), new THREE.Vector2(0.0, 0.144)
+];
+const waxMat = new THREE.MeshPhysicalMaterial({
+  color: '#f4eee2', roughness: 0.48, metalness: 0.0, clearcoat: 0.18, clearcoatRoughness: 0.45,
+  emissive: '#ff8a2a', emissiveIntensity: 0.0
+});
+const candleBody = new THREE.Mesh(new THREE.LatheGeometry(waxProfile, 36), waxMat);
+candleBody.castShadow = true; candleBody.receiveShadow = true;
+candleGroup.add(candleBody);
+
+// Molten glossy wax puddle inside top cup (expands continuously as candle burns!)
+const waxPoolMat = new THREE.MeshPhysicalMaterial({ color: '#fcf7ec', roughness: 0.08, clearcoat: 1.0, emissive: '#ff9b35', emissiveIntensity: 0.0 });
+const waxPool = new THREE.Mesh(new THREE.CircleGeometry(0.028, 24), waxPoolMat);
+waxPool.rotation.x = -Math.PI / 2; waxPool.position.y = 0.146; waxPool.scale.setScalar(0.2);
+candleGroup.add(waxPool);
+
+const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0020, 0.022, 8), new THREE.MeshStandardMaterial({ color: '#1e1a16', roughness: 0.95 }));
+wick.position.y = 0.156; wick.rotation.z = 0.08;
+candleGroup.add(wick);
+
+// Organic 3-Zone Teardrop Flame (Blue Base -> White-Hot Core -> Golden Tip + Soft Halo)
+const candleFlameGroup = new THREE.Group();
+candleFlameGroup.position.set(0, 0.163, 0);
+candleFlameGroup.visible = false;
+const teardropPts = [
+  new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.0085, 0.006),
+  new THREE.Vector2(0.012, 0.015), new THREE.Vector2(0.009, 0.027),
+  new THREE.Vector2(0.0038, 0.040), new THREE.Vector2(0.0, 0.050)
+];
+const outerFlame = new THREE.Mesh(new THREE.LatheGeometry(teardropPts, 20), new THREE.MeshBasicMaterial({ color: '#ff9624', transparent: true, opacity: 0.90 }));
+outerFlame.userData.nonPhysical = true; candleFlameGroup.add(outerFlame);
+const innerFlame = new THREE.Mesh(new THREE.LatheGeometry(teardropPts.map(p => new THREE.Vector2(p.x * 0.52, p.y * 0.62)), 14), new THREE.MeshBasicMaterial({ color: '#fffbe2' }));
+innerFlame.position.y = 0.004; innerFlame.userData.nonPhysical = true; candleFlameGroup.add(innerFlame);
+const blueBase = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: '#4d9dff', transparent: true, opacity: 0.65 }));
+blueBase.position.y = 0.004; blueBase.userData.nonPhysical = true; candleFlameGroup.add(blueBase);
+const flameHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: ProceduralTextures.radialGlow('rgba(255,215,130,0.92)', 'rgba(255,130,30,0.34)'),
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+flameHalo.scale.set(0.16, 0.18, 1); flameHalo.position.y = 0.024; flameHalo.userData.nonPhysical = true;
+candleFlameGroup.add(flameHalo);
+candleGroup.add(candleFlameGroup);
+
+const candleAO = ProceduralTextures.makeContactShadow({ radiusX: 0.068, radiusZ: 0.068, opacity: 0.48 });
+candleAO.position.y = 0.001; candleGroup.add(candleAO);
+scene.add(candleGroup);
+
+harness.registerEntity('candle', {
+  object3D: candleGroup, category: 'prop', label: 'Melted White Pillar Candle', supportedBy: 'desk', interactable: true,
+  physics: { material: 'paraffin_wax', mass_kg: 0.44, ignition_temp_c: 240, melting_point_c: 58 }
+});
+
+// --- 5E. Vintage Matchbox (Sliding Wooden Tray) + Dynamic Burning Matchstick ---
+const matchboxGroup = new THREE.Group();
+matchboxGroup.position.set(0.32, 0.0, 0.22);
+matchboxGroup.rotation.y = -0.22;
+const mbTopMat = new THREE.MeshStandardMaterial({ map: makeMatchboxTopTex(), roughness: 0.72 });
+const strikerMat = new THREE.MeshStandardMaterial({ color: '#4a2117', roughness: 0.96 });
+const boxSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.022, 0.056), [
+  strikerMat, strikerMat, mbTopMat, mbTopMat, strikerMat, strikerMat
+]);
+boxSleeve.position.y = 0.011; boxSleeve.castShadow = true; boxSleeve.receiveShadow = true;
+matchboxGroup.add(boxSleeve);
+
+const innerTray = new THREE.Group();
+const trayBox = new THREE.Mesh(new THREE.BoxGeometry(0.080, 0.018, 0.050), new THREE.MeshStandardMaterial({ color: '#dfd2b5', roughness: 0.86 }));
+trayBox.position.set(0, 0.010, 0); innerTray.add(trayBox);
+const stickMat = new THREE.MeshStandardMaterial({ color: '#dab983', roughness: 0.82 });
+const headMat = new THREE.MeshStandardMaterial({ color: '#9c251c', roughness: 0.68 });
+for (let i = 0; i < 6; i++) {
+  const st = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.003, 0.003), stickMat);
+  st.position.set(0.014, 0.016, -0.015 + i * 0.006); innerTray.add(st);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 8), headMat);
+  hd.position.set(0.036, 0.016, -0.015 + i * 0.006); innerTray.add(hd);
+}
+matchboxGroup.add(innerTray);
+const mbAO = ProceduralTextures.makeContactShadow({ radiusX: 0.068, radiusZ: 0.044, opacity: 0.42 });
+mbAO.position.y = 0.001; matchboxGroup.add(mbAO);
+scene.add(matchboxGroup);
+
+harness.registerEntity('matchbox', {
+  object3D: matchboxGroup, category: 'prop', label: 'Vintage Safety Matchbox', supportedBy: 'desk', interactable: true,
+  physics: { material: 'cardboard_red_phosphorus', mass_kg: 0.03, friction: 0.88 }
+});
+
+// Active Burning Matchstick (shortens & moves to candle wick to transfer thermal energy!)
+const activeMatch = new THREE.Group();
+activeMatch.visible = false;
+const mStick = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.068, 8), stickMat);
+mStick.rotation.z = Math.PI * 0.35; activeMatch.add(mStick);
+const mFlame = new THREE.Mesh(new THREE.LatheGeometry(teardropPts.map(p => new THREE.Vector2(p.x * 0.72, p.y * 0.68)), 14), new THREE.MeshBasicMaterial({ color: '#ffae33', transparent: true, opacity: 0.95 }));
+mFlame.position.set(-0.028, 0.016, 0); activeMatch.add(mFlame);
+const matchLight = new THREE.PointLight('#ff9a2e', 0, 2.0, 2.0);
+matchLight.position.set(-0.028, 0.03, 0); activeMatch.add(matchLight);
+activeMatch.position.set(0.32, 0.14, 0.22);
+scene.add(activeMatch);
+
+// Sparks & Draft-Advected Smoke Particle Pool
+const particles = [];
+const sparkGeo = new THREE.SphereGeometry(0.003, 6, 6);
+const smokeTex = ProceduralTextures.radialGlow('rgba(195,205,218,0.48)', 'rgba(155,165,180,0.18)');
+function spawnSparks(origin, count = 24) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: i % 2 ? '#ffd26a' : '#ff6b1a', transparent: true, opacity: 1 }));
+    m.position.copy(origin); scene.add(m);
+    particles.push({ mesh: m, type: 'spark', life: 0.4 + Math.random() * 0.35, age: 0, vel: new THREE.Vector3((Math.random() - 0.5) * 0.75, 0.3 + Math.random() * 0.65, (Math.random() - 0.5) * 0.75) });
+  }
+}
+function spawnSmoke(origin, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0.45, depthWrite: false }));
+    sp.position.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 0.014, i * 0.008, (Math.random() - 0.5) * 0.014));
+    sp.scale.setScalar(0.028); scene.add(sp);
+    particles.push({ mesh: sp, type: 'smoke', life: 1.9 + Math.random() * 1.1, age: 0, vel: new THREE.Vector3((Math.random() - 0.5) * 0.03, 0.10 + Math.random() * 0.05, (Math.random() - 0.5) * 0.03) });
+  }
+}
+
+// ============================================================================
+// 6. PHYSICALLY GROUNDED LIGHTING RIG
+// ============================================================================
+const ambientLight = new THREE.AmbientLight('#1f2638', 0.30);
+scene.add(ambientLight);
+const lampPointLight = new THREE.PointLight('#ffaa52', 2.5, 5.5, 1.8);
+lampPointLight.position.set(-0.50, 0.30, -0.16);
+lampPointLight.castShadow = true; lampPointLight.shadow.mapSize.set(1024, 1024); lampPointLight.shadow.bias = -0.0005;
+scene.add(lampPointLight);
+const laptopLight = new THREE.PointLight('#a6cbff', 0.55, 1.8, 2.0);
+laptopLight.position.set(-0.02, 0.14, 0.14); scene.add(laptopLight);
+const moonLight = new THREE.DirectionalLight('#8eb8f5', 0.12);
+moonLight.position.set(-0.35, 1.45, -1.8);
+moonLight.castShadow = true; moonLight.shadow.mapSize.set(1024, 1024);
+moonLight.shadow.camera.left = -1.6; moonLight.shadow.camera.right = 1.6;
+moonLight.shadow.camera.top = 1.6; moonLight.shadow.camera.bottom = -1.0;
+moonLight.shadow.bias = -0.0006; scene.add(moonLight);
+const candleLight = new THREE.PointLight('#ff8f2b', 0.0, 6.5, 1.6);
+candleLight.position.set(0.37, 0.21, 0.02);
+candleLight.castShadow = true; candleLight.shadow.mapSize.set(1024, 1024); candleLight.shadow.bias = -0.0006;
+scene.add(candleLight);
+
+// ============================================================================
+// 7. LOOP 2: 3-TIER INTERACTION GRAPH (NODE >=3 / PAIRWISE EDGES / COMBOS)
+// ============================================================================
+harness.registerEdge('window', 'candle', {
+  label: 'Aerodynamic Draft Bending & Blow-Out',
+  mechanism: 'Open window sash generates indoor breeze v_wind(t) tilting flame and snuffing it on strong gusts',
+  physicsLaw: 'theta_flame = atan(v_wind / v_buoy); if v_wind > 1.8 m/s -> flame extinguishes + smoke advects'
+});
+harness.registerEdge('matchbox', 'candle', {
+  label: 'Conductive/Radiative Thermal Ignition Transfer',
+  mechanism: 'Struck match held at wick heats T_wick(t) continuously until auto-ignition threshold 240°C',
+  physicsLaw: 'dT_wick/dt = k_heat*(650 - T_wick); ignites continuously when T_wick >= 240°C'
+});
+harness.registerEdge('desk_lamp', 'laptop', {
+  label: 'Shared Household AC Electrical Bus',
+  mechanism: 'Power outage cuts AC to lamp & switches laptop to battery discharge ODE',
+  physicsLaw: 'lamp_lit = grid_power && lamp_plugged && lamp_switch; dBat/dt = -P_screen/E_cap'
+});
+harness.registerEdge('window', 'desk', {
+  label: 'Optical Aperture & Window-Mullion Shadow Projection',
+  mechanism: 'Curtain aperture * cloud transmittance continuously modulates moonlight flux & desk shadows',
+  physicsLaw: 'I_moon = I_0 * curtains_open * (clouds_clear ? 1.0 : 0.12)'
+});
+harness.registerEdge('desk_lamp', 'book_stack', {
+  label: 'Directed Task Lighting onto Open Book Pages',
+  mechanism: 'Tilting brass shade redirects tungsten beam onto open book pages',
+  physicsLaw: 'E_book = I_lamp * cos(theta_tilt) / r^2'
+});
+
+const dyn = {
+  chainAngle: 0, chainVel: 0,
+  shadeTiltActual: 0, shadeTiltVel: 0,
+  bookCoverActual: 0, bookCoverVel: 0,
+  bookSlideTarget: 0,
+  candleXTarget: 0.37,
+  gustPulse: 0,
+  matchHeatingCandle: false,
+  matchTargetPos: new THREE.Vector3(0.32, 0.14, 0.22)
+};
+
+function syncPower(s) {
+  s.lamp_lit = Boolean(s.grid_power && s.lamp_plugged && s.lamp_switch);
+  if (!s.laptop_open || !s.laptop_awake) s.laptop_brightness = 0.0;
+  else s.laptop_brightness = s.grid_power ? Math.max(0.4, s.laptop_brightness || 1.0) : 0.24;
+}
+
+// --- Step 2.1: NODE-LEVEL INTERACTIONS (>= 3 per EVERY interactable entity!) ---
+// [DESK LAMP: 3]
+harness.registerAction('lamp_pull_chain', {
+  label: 'Lamp: Pull Brass Chain', tier: 'node', entities: ['desk_lamp'],
+  physicsLaw: 'Pendulum impulse on brass chain + series electrical switch (grid && plug && switch)',
+  execute: (s) => {
+    dyn.chainVel += 7.5;
+    s.lamp_switch = !s.lamp_switch;
+    syncPower(s);
+    if (s.lamp_switch && (!s.grid_power || !s.lamp_plugged)) {
+      return { note: !s.grid_power ? 'Chain clicked ON, but household grid power is OUT!' : 'Chain clicked ON, but lamp cord is UNPLUGGED!' };
+    }
+    return { note: s.lamp_lit ? 'Pulled brass chain — warm tungsten lamp ON.' : 'Pulled brass chain — lamp OFF.' };
+  }
+});
+harness.registerAction('lamp_tilt_shade', {
+  label: 'Lamp: Tilt Linen Shade', tier: 'edge', entities: ['desk_lamp', 'book_stack'],
+  physicsLaw: 'Tilts shade gimbal 0° -> 16° toward open hardcover books',
+  execute: (s) => {
+    s.lamp_shade_tilt_deg = s.lamp_shade_tilt_deg === 0 ? 18 : 0;
+    return { note: s.lamp_shade_tilt_deg ? 'Tilted lamp shade toward the hardcover book stack.' : 'Leveled desk lamp shade.' };
+  }
+});
+harness.registerAction('lamp_toggle_plug', {
+  label: 'Lamp: Unplug / Plug Cord', tier: 'node', entities: ['desk_lamp'],
+  physicsLaw: 'Breaks/completes electrical circuit independently of wall grid breaker',
+  execute: (s) => {
+    s.lamp_plugged = !s.lamp_plugged;
+    syncPower(s);
+    return { note: s.lamp_plugged ? 'Plugged desk lamp back into wall outlet.' : 'Unplugged desk lamp cord from outlet.' };
+  }
+});
+
+// [LAPTOP: 3]
+harness.registerAction('laptop_toggle_lid', {
+  label: 'Laptop: Open / Close Lid', tier: 'node', entities: ['laptop'],
+  physicsLaw: 'Friction-damped hinge kinematics + Hall-effect lid sleep sensor',
+  execute: (s) => {
+    s.laptop_open = !s.laptop_open;
+    syncPower(s);
+    return { note: s.laptop_open ? 'Opened aluminum laptop lid.' : 'Closed laptop lid (display sleeps).' };
+  }
+});
+harness.registerAction('laptop_cycle_brightness', {
+  label: 'Laptop: Adjust Brightness', tier: 'node', entities: ['laptop'],
+  physicsLaw: 'Modulates LCD backlight emissive flux & battery discharge rate',
+  precondition: (s) => s.laptop_open && s.laptop_awake ? { ok: true } : { ok: false, reason: 'Open and wake laptop first.' },
+  execute: (s) => {
+    s.laptop_brightness = s.laptop_brightness > 0.7 ? 0.35 : (s.laptop_brightness < 0.5 ? 0.65 : 1.0);
+    return { note: `Laptop screen brightness set to ${Math.round(s.laptop_brightness * 100)}%.` };
+  }
+});
+harness.registerAction('laptop_toggle_sleep', {
+  label: 'Laptop: Sleep / Wake', tier: 'node', entities: ['laptop'],
+  physicsLaw: 'Toggles display emissive output & idle power draw',
+  precondition: (s) => s.laptop_open ? { ok: true } : { ok: false, reason: 'Laptop lid is closed.' },
+  execute: (s) => {
+    s.laptop_awake = !s.laptop_awake;
+    syncPower(s);
+    return { note: s.laptop_awake ? 'Laptop woke from sleep.' : 'Laptop entered sleep mode.' };
+  }
+});
+
+// [BOOK STACK: 3]
+harness.registerAction('book_open_cover', {
+  label: 'Books: Open / Close Top Book', tier: 'node', entities: ['book_stack'],
+  physicsLaw: 'Spring-damped hinge rotates leather front cover 118° to reveal printed chapter pages',
+  execute: (s) => {
+    s.top_book_open = !s.top_book_open;
+    return { note: s.top_book_open ? 'Opened top antique leather hardcover to Chapter IV.' : 'Closed top hardcover book.' };
+  }
+});
+harness.registerAction('book_slide_top', {
+  label: 'Books: Slide Top Book', tier: 'node', entities: ['book_stack'],
+  physicsLaw: 'Dry friction translation across leather book stack',
+  execute: () => {
+    dyn.bookSlideTarget = dyn.bookSlideTarget > 0.02 ? 0.0 : 0.055;
+    return { note: dyn.bookSlideTarget > 0 ? 'Slid top book forward toward reading edge.' : 'Aligned top book neatly on stack.' };
+  }
+});
+harness.registerAction('book_fan_pages', {
+  label: 'Books: Fan Pages (Air Puff)', tier: 'edge', entities: ['book_stack', 'candle'],
+  physicsLaw: 'Rapid cover flutter generates localized air pulse perturbing nearby candle flame',
+  execute: () => {
+    dyn.gustPulse = Math.max(dyn.gustPulse, 0.95);
+    return { note: 'Fanned book pages — small air current ripples across the desk.' };
+  }
+});
+
+// [MATCHBOX: 3]
+harness.registerAction('matchbox_slide_tray', {
+  label: 'Matchbox: Slide Tray Open/Closed', tier: 'node', entities: ['matchbox'],
+  physicsLaw: 'Translates cardboard inner tray; must be open (>= 0.25) to extract a matchstick',
+  execute: (s) => {
+    s.matchbox_tray_open = s.matchbox_tray_open > 0.25 ? 0.0 : 0.55;
+    return { note: s.matchbox_tray_open > 0.25 ? 'Slid matchbox tray open exposing wooden matches.' : 'Closed matchbox tray.' };
+  }
+});
+harness.registerAction('matchbox_strike_match', {
+  label: 'Matchbox: Strike Match', tier: 'node', entities: ['matchbox'],
+  physicsLaw: 'Phosphorus friction ignition -> ballistic sparks + continuous 18s combustion shortening ODE',
+  precondition: (s) => {
+    if (s.matchbox_tray_open < 0.25) return { ok: false, reason: 'Slide the matchbox tray open first!' };
+    if (s.matches_remaining <= 0) return { ok: false, reason: 'Matchbox is empty!' };
+    if (s.match_state === 'lit') return { ok: false, reason: 'A match is already burning.' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.matches_remaining -= 1;
+    s.match_state = 'lit';
+    s.match_length_frac = 1.0;
+    dyn.matchHeatingCandle = false;
+    activeMatch.visible = true;
+    activeMatch.position.set(0.32, 0.04, 0.22);
+    dyn.matchTargetPos.set(0.32, 0.14, 0.18);
+    spawnSparks(new THREE.Vector3(0.32, 0.04, 0.22), 26);
+    return { note: `Struck friction match (${s.matches_remaining} left) — sparks burst & flame burning.` };
+  }
+});
+harness.registerAction('matchbox_shake_out', {
+  label: 'Matchbox: Shake Out Match', tier: 'node', entities: ['matchbox'],
+  physicsLaw: 'Sudden cross-flow shear velocity snuffs match flame & emits curling smoke',
+  precondition: (s) => s.match_state === 'lit' ? { ok: true } : { ok: false, reason: 'No match is currently burning.' },
+  execute: (s) => {
+    s.match_state = 'extinguished';
+    dyn.matchHeatingCandle = false;
+    spawnSmoke(activeMatch.position.clone(), 10);
+    return { note: 'Shook out burning matchstick — smoke curls upward.' };
+  }
+});
+
+// [CANDLE: 3]
+harness.registerAction('candle_ignite', {
+  label: 'Candle: Hold Match to Ignite', tier: 'edge', entities: ['candle', 'matchbox'],
+  physicsLaw: 'Moves lit match to wick -> continuous thermal ODE dT_wick/dt heats wick to 240°C ignition!',
+  precondition: (s) => {
+    if (s.candle_lit) return { ok: false, reason: 'Candle is already burning.' };
+    if (s.match_state !== 'lit') return { ok: false, reason: 'Precondition failed: Strike a match first!' };
+    if (s.wind_draft_mps > 1.7) return { ok: false, reason: 'Window draft is too strong to light candle!' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    dyn.matchHeatingCandle = true;
+    dyn.matchTargetPos.set(dyn.candleXTarget + 0.032, 0.155, 0.028);
+    return { note: 'Holding burning match against wick — wick heating continuously to 240°C ignition!' };
+  }
+});
+harness.registerAction('candle_blow_out', {
+  label: 'Candle: Blow Out Flame', tier: 'node', entities: ['candle'],
+  physicsLaw: 'Exhalation impulse extinguishes flame & releases buoyant draft-advected smoke plume',
+  precondition: (s) => s.candle_lit ? { ok: true } : { ok: false, reason: 'Candle is not lit.' },
+  execute: (s) => {
+    s.candle_lit = false;
+    s.candle_wick_temp_c = 110;
+    spawnSmoke(new THREE.Vector3(candleGroup.position.x, 0.17, 0.02), 18);
+    return { note: 'Blew out candle — curling smoke rises from hot glowing wick.' };
+  }
+});
+harness.registerAction('candle_slide', {
+  label: 'Candle: Slide Position on Desk', tier: 'node', entities: ['candle'],
+  physicsLaw: 'Shifts point-light source position -> dynamically shifts real-time shadows on bookshelves',
+  execute: () => {
+    dyn.candleXTarget = dyn.candleXTarget > 0.35 ? 0.29 : 0.44;
+    return { note: 'Slid pillar candle on desk — watch shadow geometry shift across bookshelves.' };
+  }
+});
+
+// [WINDOW: 4]
+harness.registerAction('window_toggle_sash', {
+  label: 'Window: Open / Close Sash (Draft)', tier: 'edge', entities: ['window', 'candle'],
+  physicsLaw: 'Slides lower window sash -> drives continuous indoor draft v_wind(t) bending candle flame!',
+  execute: (s) => {
+    s.window_sash_open = s.window_sash_open > 0.3 ? 0.0 : 0.85;
+    return { note: s.window_sash_open > 0 ? 'Opened window sash — cool night draft flows in, visibly bending candle flame!' : 'Closed window sash — indoor air calms.' };
+  }
+});
+harness.registerAction('window_toggle_curtains', {
+  label: 'Window: Pull Curtains Open/Closed', tier: 'edge', entities: ['window', 'desk_lamp'],
+  physicsLaw: 'Aperture scaling continuously modulates moonlight flux entering the study',
+  execute: (s) => {
+    s.curtains_open = s.curtains_open > 0.5 ? 0.18 : 0.92;
+    return { note: s.curtains_open > 0.5 ? 'Drew pleated curtains wide open.' : 'Pulled curtains nearly shut, blocking moonlight.' };
+  }
+});
+harness.registerAction('window_part_clouds', {
+  label: 'Window: Part / Gather Clouds', tier: 'node', entities: ['window'],
+  physicsLaw: 'Cloud drift modulates silver-blue directional moonlight & mullion shadows',
+  execute: (s) => {
+    s.clouds_clear = !s.clouds_clear;
+    return { note: s.clouds_clear ? 'Night clouds parted — crisp moonlight pours through window mullions.' : 'Dark clouds drifted across the moon.' };
+  }
+});
+harness.registerAction('window_wind_gust', {
+  label: 'Window: Strong Night Wind Gust', tier: 'edge', entities: ['window', 'candle'],
+  physicsLaw: 'Requires open window sash; aerodynamic gust v_wind > 1.8 m/s physically snuffs flame!',
+  precondition: (s) => s.window_sash_open > 0.2 ? { ok: true } : { ok: false, reason: 'Window sash is closed — outside wind cannot enter!' },
+  execute: () => {
+    dyn.gustPulse = 2.4;
+    return { note: 'Strong night wind gust rushed through the open sash!' };
+  }
+});
+
+// --- Step 2.3: MULTI-OBJECT COMPOSITIONAL WORKFLOWS (>= 3 entities!) ---
+harness.registerAction('combo_blackout_to_candle', {
+  label: 'Combo 1: Power Outage -> Moonlight -> Ignite Candle', tier: 'combo',
+  entities: ['desk_lamp', 'laptop', 'window', 'matchbox', 'candle'],
+  physicsLaw: 'Grid failure + battery mode + cloud parting + match friction -> 240°C thermal wick ignition -> flickering shadows',
+  execute: (s) => {
+    s.grid_power = false;
+    syncPower(s);
+    s.clouds_clear = true;
+    s.curtains_open = 0.88;
+    s.window_sash_open = 0.0;
+    s.matchbox_tray_open = 0.55;
+    if (!s.candle_lit) {
+      s.matches_remaining = Math.max(0, s.matches_remaining - 1);
+      s.match_state = 'lit';
+      s.match_length_frac = 1.0;
+      activeMatch.visible = true;
+      activeMatch.position.set(0.32, 0.04, 0.22);
+      dyn.matchTargetPos.set(candleGroup.position.x + 0.032, 0.155, 0.028);
+      dyn.matchHeatingCandle = true;
+      spawnSparks(new THREE.Vector3(0.32, 0.04, 0.22), 24);
+    }
+    return { note: 'Combo 1 Active: Grid power out, moonlight streaming in, struck match heating candle wick to 240°C!' };
+  }
+});
+
+harness.registerAction('combo_window_draft_snuff', {
+  label: 'Combo 2: Open Window -> Draft Bends & Snuffs Flame', tier: 'combo',
+  entities: ['window', 'candle', 'book_stack'],
+  physicsLaw: 'Window sash opens -> v_wind rises continuously -> flame leans & snuffs at >1.8 m/s with advected smoke!',
+  execute: (s) => {
+    s.window_sash_open = 0.90;
+    s.curtains_open = 0.92;
+    s.clouds_clear = true;
+    setTimeout(() => { dyn.gustPulse = 2.3; }, 850);
+    return { note: 'Combo 2 Active: Window opened — night breeze tilts flame before a gust physically snuffs it out!' };
+  }
+});
+
+harness.registerAction('combo_restore_reading_mode', {
+  label: 'Combo 3: Restore Grid + Open Book + Tilt Lamp', tier: 'combo',
+  entities: ['desk_lamp', 'book_stack', 'laptop'],
+  physicsLaw: 'Restores AC bus, opens top leather hardcover to Chapter IV, tilts lamp shade onto pages',
+  execute: (s) => {
+    s.grid_power = true; s.lamp_plugged = true; s.lamp_switch = true;
+    s.laptop_open = true; s.laptop_awake = true; s.laptop_brightness = 1.0;
+    syncPower(s);
+    s.top_book_open = true;
+    s.lamp_shade_tilt_deg = 18;
+    dyn.chainVel += 5.5;
+    return { note: 'Combo 3 Active: Grid power restored, antique book opened, brass lamp tilted onto pages.' };
+  }
+});
+
+harness.setResetHandler(() => {
+  if (typeof vrRig !== 'undefined') vrRig.resetAllMovables();
+  activeMatch.visible = false; candleFlameGroup.visible = false;
+  cloudGroup.position.x = 0; dyn.matchHeatingCandle = false; dyn.gustPulse = 0;
+  dyn.candleXTarget = 0.37; dyn.bookSlideTarget = 0;
+});
+
+const vrRig = new UniversalVRRig({
+  harness, scene, camera, renderer, controls,
+  vrStartPos: [0.0, -0.78, 0.78], // Desk top (y=0) sits at natural 78cm height in Quest!
+  surfaces: [
+    { id: 'desk', y: 0.0, minX: -0.90, maxX: 0.90, minZ: -0.40, maxZ: 0.48, restitution: 0.16, friction: 0.55 },
+    { id: null, y: -0.74, minX: -4.0, maxX: 4.0, minZ: -4.0, maxZ: 4.0, restitution: 0.18, friction: 0.72 }
+  ],
+  onInteractEntity: (id) => {
+    if (id === 'desk_lamp') harness.performAction('lamp_pull_chain');
+    else if (id === 'book_stack') harness.performAction('book_open_cover');
+    else if (id === 'laptop') harness.performAction('laptop_toggle_lid');
+    else if (id === 'matchbox') harness.performAction('matchbox_strike_match');
+    else if (id === 'candle') harness.performAction(harness.state.candle_lit ? 'candle_blow_out' : 'candle_ignite');
+    else if (id === 'window') harness.performAction('window_toggle_sash');
+  }
+});
+
+harness.mountHUD({
+  hints: 'Try: Close Matchbox Tray then Strike Match, OR trigger Wind Gust while Window is closed — preconditions enforce physics!'
+});
+
+// Direct 3D Clicks
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([lampGroup, bookStackGroup, laptopGroup, matchboxGroup, candleGroup, windowGroup], true);
+  if (!hits.length) return;
+  let obj = hits[0].object;
+  while (obj && !obj.userData.entityId) obj = obj.parent;
+  const id = obj?.userData?.entityId;
+  if (id === 'desk_lamp') harness.performAction('lamp_pull_chain');
+  else if (id === 'book_stack') harness.performAction('book_open_cover');
+  else if (id === 'laptop') harness.performAction('laptop_toggle_lid');
+  else if (id === 'matchbox') harness.performAction('matchbox_strike_match');
+  else if (id === 'candle') harness.performAction(harness.state.candle_lit ? 'candle_blow_out' : 'candle_ignite');
+  else if (id === 'window') harness.performAction('window_toggle_sash');
+});
+
+// ============================================================================
+// 8. SUB-LOOP 2P: CONTINUOUS ELECTRICAL, THERMAL, OPTICAL & DRAFT ODE LOOP
+// ============================================================================
+const clock = new THREE.Clock();
+function stepSpring(val, vel, target, omega, zeta, dt) {
+  const acc = omega * omega * (target - val) - 2 * zeta * omega * vel;
+  vel += acc * dt; val += vel * dt; return [val, vel];
+}
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.04);
+  const t = clock.elapsedTime;
+  const st = harness.state;
+
+  // 1. Pull-chain pendulum, shade tilt, top book hinge, candle slide, tray slide
+  [dyn.chainAngle, dyn.chainVel] = stepSpring(dyn.chainAngle, dyn.chainVel, 0, 12.0, 0.22, dt);
+  pullChainPivot.rotation.z = dyn.chainAngle * 0.14;
+  [dyn.shadeTiltActual, dyn.shadeTiltVel] = stepSpring(dyn.shadeTiltActual, dyn.shadeTiltVel, THREE.MathUtils.degToRad(st.lamp_shade_tilt_deg), 9.0, 0.72, dt);
+  shadePivot.rotation.x = dyn.shadeTiltActual;
+
+  const targetBookA = st.top_book_open ? 2.02 : 0.0;
+  [dyn.bookCoverActual, dyn.bookCoverVel] = stepSpring(dyn.bookCoverActual, dyn.bookCoverVel, targetBookA, 7.5, 0.76, dt);
+  if (topCoverPivot) topCoverPivot.rotation.x = dyn.bookCoverActual;
+  if (topBookGroup) topBookGroup.position.z += (dyn.bookSlideTarget - topBookGroup.position.z) * Math.min(1, dt * 7);
+
+  if (!vrRig.isEntityManuallyMoved('candle')) {
+    candleGroup.position.x += (dyn.candleXTarget - candleGroup.position.x) * Math.min(1, dt * 6);
+  }
+  innerTray.position.x += (st.matchbox_tray_open * 0.045 - innerTray.position.x) * Math.min(1, dt * 9);
+  // Keep lamp & laptop lights attached to grabbed objects in VR!
+  lampPointLight.position.copy(lampGroup.position).add(new THREE.Vector3(0, 0.30, 0));
+  laptopLight.position.copy(laptopGroup.position).add(new THREE.Vector3(0, 0.14, 0.11));
+
+  // 2. Window Sash, Pleated Curtains, Clouds & Aerodynamic Draft ODE
+  lowerSashGroup.position.y += (st.window_sash_open * 0.36 - lowerSashGroup.position.y) * Math.min(1, dt * 5);
+  const curtainScale = 1.12 - st.curtains_open * 0.62;
+  curtainL.scale.x += (curtainScale - curtainL.scale.x) * Math.min(1, dt * 5);
+  curtainR.scale.x += (curtainScale - curtainR.scale.x) * Math.min(1, dt * 5);
+
+  dyn.gustPulse *= Math.exp(-dt * 1.45);
+  const baseDraft = st.window_sash_open * (0.72 + 0.22 * Math.sin(t * 2.3) + 0.14 * Math.cos(t * 4.7));
+  const targetDraft = baseDraft + dyn.gustPulse;
+  st.wind_draft_mps += (targetDraft - st.wind_draft_mps) * Math.min(1, dt * 5.5);
+  // Subtle curtain flutter when window sash is open!
+  curtainL.rotation.x = st.wind_draft_mps * 0.08 * Math.sin(t * 4.2);
+  curtainR.rotation.x = st.wind_draft_mps * 0.08 * Math.cos(t * 3.9);
+
+  // 3. Electrical Grid, Lamp Light, Laptop Battery Discharge ODE
+  const targetLamp = st.lamp_lit ? 2.6 : 0.0;
+  lampPointLight.intensity += (targetLamp - lampPointLight.intensity) * Math.min(1, dt * 10);
+  lampShadeMat.emissiveIntensity = lampPointLight.intensity * 0.62;
+  lampBulbMat.color.setHex(st.lamp_lit ? 0xfff3d1 : 0x33302c);
+
+  const targetLid = st.laptop_open ? -0.15 : 1.48;
+  laptopLidPivot.rotation.x += (targetLid - laptopLidPivot.rotation.x) * Math.min(1, dt * 6);
+  const targetScr = (st.laptop_open && st.laptop_awake) ? st.laptop_brightness : 0.0;
+  laptopScreenMat.emissiveIntensity += (targetScr * 0.92 - laptopScreenMat.emissiveIntensity) * Math.min(1, dt * 8);
+  laptopLight.intensity += (targetScr * 0.55 - laptopLight.intensity) * Math.min(1, dt * 8);
+  if (!st.grid_power && targetScr > 0.05) {
+    st.laptop_battery_pct = Math.max(0, st.laptop_battery_pct - 0.12 * targetScr * dt);
+  } else if (st.grid_power) {
+    st.laptop_battery_pct = Math.min(100, st.laptop_battery_pct + 0.25 * dt);
+  }
+
+  // 4. Moonlight Optical Coupling (clouds * curtain aperture)
+  cloudGroup.position.x += ((st.clouds_clear ? 0.86 : 0.0) - cloudGroup.position.x) * Math.min(1, dt * 1.9);
+  const moonFlux = (st.clouds_clear ? 1.25 : 0.12) * (0.25 + 0.75 * st.curtains_open);
+  moonLight.intensity += (moonFlux - moonLight.intensity) * Math.min(1, dt * 2.5);
+  const beamOp = st.clouds_clear ? (st.lamp_lit ? 0.03 : 0.15 * st.curtains_open) : 0.0;
+  moonBeamMat.uniforms.uOpacity.value += (beamOp - moonBeamMat.uniforms.uOpacity.value) * Math.min(1, dt * 2.5);
+  ambientLight.intensity += ((st.lamp_lit ? 0.30 : (0.04 + moonFlux * 0.09)) - ambientLight.intensity) * Math.min(1, dt * 4);
+
+  // 5. Match Combustion ODE & Continuous Thermal Wick Heating -> Candle Ignition!
+  if (st.match_state === 'lit') {
+    activeMatch.visible = true;
+    activeMatch.position.lerp(dyn.matchTargetPos, Math.min(1, dt * 6.5));
+    const mf = 0.86 + 0.24 * Math.sin(t * 29) + 0.10 * Math.sin(t * 47);
+    mFlame.scale.set(1, mf, 1);
+    matchLight.intensity = 1.15 * mf;
+    st.match_length_frac = Math.max(0.2, st.match_length_frac - dt / 18.0);
+    mStick.scale.y = st.match_length_frac;
+
+    // Continuous thermal transfer when match reaches candle wick!
+    if (dyn.matchHeatingCandle && activeMatch.position.distanceTo(dyn.matchTargetPos) < 0.06) {
+      st.candle_wick_temp_c += (650 - st.candle_wick_temp_c) * dt * 1.65;
+      if (st.candle_wick_temp_c >= 240 && !st.candle_lit) {
+        harness.setState({ candle_lit: true });
+        dyn.matchHeatingCandle = false;
+        setTimeout(() => {
+          if (harness.state.match_state === 'lit') {
+            harness.setState({ match_state: 'extinguished' });
+            spawnSmoke(activeMatch.position.clone(), 9);
+          }
+        }, 650);
+      }
+    }
+    if (st.match_length_frac <= 0.21) {
+      harness.setState({ match_state: 'extinguished' });
+      dyn.matchHeatingCandle = false;
+      spawnSmoke(activeMatch.position.clone(), 8);
+    }
+  } else {
+    matchLight.intensity *= 0.84;
+    if (matchLight.intensity < 0.02) activeMatch.visible = false;
+  }
+
+  // 6. Candle Flame Aerodynamic Draft Bending, Wax Melt ODE & Gust Snuff!
+  if (st.candle_lit) {
+    candleFlameGroup.visible = true;
+    st.candle_wick_temp_c += (520 - st.candle_wick_temp_c) * dt * 2.0;
+    st.candle_wax_pool_mm = Math.min(8.0, st.candle_wax_pool_mm + dt * 0.45);
+    waxPool.scale.setScalar(0.2 + (st.candle_wax_pool_mm / 8.0) * 0.8);
+    waxPoolMat.emissiveIntensity = 0.25 + (st.candle_wax_pool_mm / 8.0) * 0.35;
+
+    // Aerodynamic blow-out threshold!
+    if (st.wind_draft_mps > 1.82) {
+      harness.setState({ candle_lit: false });
+      spawnSmoke(new THREE.Vector3(candleGroup.position.x, 0.17, 0.02), 20);
+    } else {
+      const turb = 1.0 + st.wind_draft_mps * 0.9;
+      const flicker = 1.0 + (0.14 * Math.sin(t * 17.3) + 0.10 * Math.sin(t * 29.7)) * turb;
+      const draftTiltZ = -Math.atan(st.wind_draft_mps * 0.72) + Math.sin(t * 9.5) * 0.06 * turb;
+      candleFlameGroup.rotation.z = draftTiltZ;
+      candleFlameGroup.rotation.x = Math.atan(st.wind_draft_mps * 0.45);
+      outerFlame.scale.set(1.0, Math.max(0.55, flicker), 1.0);
+      candleLight.intensity = 2.1 * flicker;
+      candleLight.position.set(
+        candleGroup.position.x + Math.sin(t * 7.2) * 0.005 * turb + st.wind_draft_mps * 0.014,
+        candleGroup.position.y + 0.21 + (flicker - 1) * 0.015,
+        candleGroup.position.z + Math.cos(t * 6.4) * 0.004 * turb + st.wind_draft_mps * 0.012
+      );
+      waxMat.emissiveIntensity = 0.22 * flicker;
+    }
+  } else {
+    candleFlameGroup.visible = false;
+    candleLight.intensity *= 0.82;
+    waxMat.emissiveIntensity *= 0.85;
+    waxPoolMat.emissiveIntensity *= 0.85;
+    st.candle_wick_temp_c += (22.0 - st.candle_wick_temp_c) * dt * 0.35;
+  }
+
+  // 7. Sparks (gravity) & Draft-Advected Rising Smoke
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.age += dt;
+    if (p.age >= p.life) { scene.remove(p.mesh); p.mesh.material.dispose(); particles.splice(i, 1); continue; }
+    if (p.type === 'spark') {
+      p.vel.y -= 2.8 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.material.opacity = 1 - p.age / p.life;
+    } else {
+      // Wind draft advects smoke forward/right visibly!
+      p.vel.x += (st.wind_draft_mps * 0.25 + Math.sin(t * 3 + i) * 0.015) * dt;
+      p.vel.z += (st.wind_draft_mps * 0.32) * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.scale.setScalar(0.028 + (p.age / p.life) * 0.09);
+      p.mesh.material.opacity = Math.sin((p.age / p.life) * Math.PI) * 0.36;
+    }
+  }
+
+  vrRig.update(dt);
+  if (!renderer.xr.isPresenting) controls.update();
+  renderer.render(scene, camera);
+  harness.tickFrame(dt, {
+    lamp: st.lamp_lit,
+    wind_mps: Number(st.wind_draft_mps.toFixed(2)),
+    wick_c: Math.round(st.candle_wick_temp_c),
+    candle_lit: st.candle_lit,
+    wax_mm: Number(st.candle_wax_pool_mm.toFixed(2)),
+    bat_pct: Number(st.laptop_battery_pct.toFixed(1))
+  });
+}
+renderer.setAnimationLoop(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

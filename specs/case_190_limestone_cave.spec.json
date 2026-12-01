@@ -1,0 +1,94 @@
+{
+  "scene_id": "case_190_limestone_cave",
+  "title": "WBench Case 190 · Limestone Cave Exploration",
+  "domain": "multi_region_cave_fracture_optics",
+  "html_path": "scenes/case_190_limestone_cave.html",
+  "reference_image": "wbench_samples/images/case_190.jpg",
+  "ibl_preset": "damp_cave",
+  "entities": [
+    {
+      "id": "cave_floor", "label": "Damp Limestone Floor", "category": "surface", "interactable": false,
+      "supported_by": null, "shape": "box", "size_m": [8.8, 0.1, 25.0], "position_three": [0.0, -0.05, -9.5],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "wet_limestone", "mass_kg": 900.0, "friction": 0.74, "restitution": 0.2 }
+    },
+    {
+      "id": "rock_ledge", "label": "Wet Rock Ledge", "category": "surface", "interactable": false,
+      "supported_by": "cave_floor", "shape": "box", "size_m": [1.18, 0.56, 1.28], "position_three": [0.96, 0.28, -0.05],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "wet_limestone", "mass_kg": 280.0, "friction": 0.55, "restitution": 0.18 }
+    },
+    {
+      "id": "flashlight", "label": "Knurled Tactical Flashlight", "category": "prop", "interactable": true,
+      "supported_by": "rock_ledge", "shape": "box", "size_m": [0.24, 0.068, 0.068], "position_three": [0.68, 0.595, 0.06],
+      "joint": { "type": "free" },
+      "physics": { "material": "anodized_aluminum", "mass_kg": 0.36, "friction": 0.48, "restitution": 0.32 }
+    },
+    {
+      "id": "weak_wall", "label": "Weak Fractured Boulder", "category": "prop", "interactable": true,
+      "supported_by": "cave_floor", "shape": "box", "size_m": [0.46, 0.42, 0.40], "position_three": [0.0, 0.212, -9.8],
+      "joint": { "type": "free" },
+      "physics": { "material": "fissured_limestone", "mass_kg": 38.0, "friction": 0.72, "restitution": 0.25 }
+    },
+    {
+      "id": "bats", "label": "Ceiling Bat Colony", "category": "architecture", "interactable": true,
+      "supported_by": null, "shape": "box", "size_m": [1.4, 0.2, 2.2], "position_three": [0.0, 1.85, -7.5],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "biological_flock", "mass_kg": 0.5, "friction": 0.3, "restitution": 0.1 }
+    },
+    {
+      "id": "crystal_formations", "label": "Cavern Crystal Spires", "category": "architecture", "interactable": true,
+      "supported_by": null, "shape": "box", "size_m": [0.6, 1.4, 2.4], "position_three": [-2.35, 1.15, -15.6],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "quartz_crystal", "mass_kg": 95.0, "friction": 0.4, "restitution": 0.2 }
+    },
+    {
+      "id": "loose_crystal", "label": "Loose Cavern Crystal", "category": "prop", "interactable": true,
+      "supported_by": "cave_floor", "shape": "box", "size_m": [0.14, 0.28, 0.14], "position_three": [-0.68, 0.142, -14.6],
+      "joint": { "type": "free" },
+      "physics": { "material": "quartz_crystal", "mass_kg": 0.30, "friction": 0.45, "restitution": 0.38 }
+    },
+    {
+      "id": "water_crack", "label": "Far Aquifer Wall Crack", "category": "architecture", "interactable": true,
+      "supported_by": null, "shape": "box", "size_m": [0.20, 0.90, 0.12], "position_three": [0.22, 0.58, -20.82],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "karst_limestone", "mass_kg": 120.0, "friction": 0.6, "restitution": 0.1 }
+    }
+  ],
+  "edges": [
+    { "entity_a": "weak_wall", "entity_b": "bats", "label": "Avalanche Shockwave -> Bat Flight", "physics_law": "wall collapse shockwave triggers boid flight" },
+    { "entity_a": "weak_wall", "entity_b": "water_crack", "label": "Seismic Tremor Cracks Aquifer", "physics_law": "collapse widens fissure aperture -> seepage" },
+    { "entity_a": "flashlight", "entity_b": "bats", "label": "Photophobic High/Strobe Stimulus", "physics_law": "lumens >= 900 in passage startles roost" },
+    { "entity_a": "flashlight", "entity_b": "crystal_formations", "label": "Snell Dispersion Rainbow Caustics", "physics_law": "I_rainbow = (lumens/1000)*(spot?1.55:0.95)" },
+    { "entity_a": "flashlight", "entity_b": "loose_crystal", "label": "Handheld Crystal Prism Flare", "physics_law": "emissive = 0.45 + 1.2*(lumens/1100)" },
+    { "entity_a": "loose_crystal", "entity_b": "water_crack", "label": "Ballistic Toss Splash Into Stream", "physics_law": "ballistic arc + bounce + stream splash" }
+  ],
+  "actions": [
+    { "id": "fl_pickup_drop", "tier": "node", "entities": ["flashlight"], "physics_law": "Dynamic support detach + gravity fall" },
+    { "id": "fl_cycle_mode", "tier": "edge", "entities": ["flashlight", "bats"], "physics_law": "Lumens 0/380/1100/strobe + photophobic trigger" },
+    { "id": "fl_toggle_focus", "tier": "edge", "entities": ["flashlight", "crystal_formations"], "physics_law": "Cone collimation amplifies dispersion 1.6x" },
+    { "id": "wall_tap_stress", "tier": "node", "entities": ["weak_wall"], "physics_law": "Fracture stress accumulation -> collapse >= 1.0" },
+    { "id": "wall_collapse_now", "tier": "edge", "entities": ["weak_wall", "bats", "water_crack"], "physics_law": "16 rigid boulders fall under g=9.81 + shockwave" },
+    { "id": "wall_squeeze_gap", "tier": "node", "entities": ["weak_wall"], "physics_law": "Spatial collision barrier requires crumbled wall" },
+    { "id": "bats_shout_echo", "tier": "node", "entities": ["bats"], "physics_law": "Acoustic wave -> boid flight" },
+    { "id": "bats_walk_passage", "tier": "node", "entities": ["bats"], "physics_law": "First-person cave passage navigation" },
+    { "id": "bats_observe_roost", "tier": "node", "entities": ["bats"], "physics_law": "Camera gaze upward to ceiling roost" },
+    { "id": "crystal_shine_rainbow", "tier": "edge", "entities": ["crystal_formations", "flashlight"], "physics_law": "6-band spectral dispersion caustics" },
+    { "id": "crystal_tap_chime", "tier": "node", "entities": ["crystal_formations"], "physics_law": "Piezoelectric damped harmonic shimmer" },
+    { "id": "crystal_chip_fragment", "tier": "node", "entities": ["crystal_formations"], "physics_law": "Ballistic crystal shards fall under g=9.81" },
+    { "id": "loose_crystal_pickup", "tier": "edge", "entities": ["loose_crystal", "flashlight"], "physics_law": "Handheld crystal prism coupling" },
+    { "id": "loose_crystal_toss", "tier": "edge", "entities": ["loose_crystal", "water_crack"], "physics_law": "Ballistic arc r(t) + bounce + water splash" },
+    { "id": "loose_crystal_place", "tier": "node", "entities": ["loose_crystal"], "physics_law": "Gentle rest equilibrium on gravel" },
+    { "id": "crack_widen_flood", "tier": "node", "entities": ["water_crack"], "physics_law": "Full fissure aperture -> gravity flood wave" },
+    { "id": "crack_seep_only", "tier": "node", "entities": ["water_crack"], "physics_law": "Partial aperture slow trickle" },
+    { "id": "crack_dam_rocks", "tier": "node", "entities": ["water_crack"], "physics_law": "Blocks fissure -> porous stream recession" },
+    { "id": "combo_full_expedition_collapse", "tier": "combo", "entities": ["flashlight", "weak_wall", "bats", "water_crack"], "physics_law": "Pickup light + deep passage + collapse + bat flight" },
+    { "id": "combo_cavern_rainbow_flood", "tier": "combo", "entities": ["flashlight", "weak_wall", "crystal_formations", "water_crack"], "physics_law": "Crouch entry + spot rainbow optics + aquifer flood" },
+    { "id": "combo_crystal_toss_splash", "tier": "combo", "entities": ["loose_crystal", "water_crack", "crystal_formations"], "physics_law": "Ballistic crystal throw into flowing cavern stream" }
+  ],
+  "mujoco_probes": [
+    { "name": "flashlight_drop_on_ledge", "entity_id": "flashlight", "probe_type": "free_drop", "drop_height_m": 0.14, "duration_during_s": 0.6, "duration_post_s": 0.8 },
+    { "name": "weak_wall_boulder_collapse", "entity_id": "weak_wall", "probe_type": "impulse_push", "impulse_three": [0.25, 0.8, 1.8], "duration_during_s": 0.8, "duration_post_s": 1.0 },
+    { "name": "loose_crystal_ballistic_toss", "entity_id": "loose_crystal", "probe_type": "impulse_push", "impulse_three": [0.32, 1.4, -2.5], "duration_during_s": 0.8, "duration_post_s": 1.0 }
+  ]
+}

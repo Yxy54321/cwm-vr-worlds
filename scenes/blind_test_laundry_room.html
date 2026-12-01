@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Blind Test — Multi-Region Laundry Room & Washing Machine (CWM-Harness v3)</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #d5d8de; width: 100%; height: 100%; }
+  canvas { display: block; }
+  #crosshair-tip {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 15, 22, 0.80); color: #e8edf6; padding: 6px 14px; border-radius: 999px;
+    font: 11.5px -apple-system, BlinkMacSystemFont, sans-serif; border: 1px solid rgba(255,255,255,0.14);
+    pointer-events: none; transition: opacity 0.2s;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="crosshair-tip">Click Porthole Door, Detergent Drawer, Controls, Garments, Bottle, or Basket · Drag to orbit · Press H for HUD</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { WorldHarnessSDK } from '../harness/world_sdk.js';
+import { GeometryCraft, MaterialCraft, createStudioIBL, autoMountContactShadows } from '../harness/asset_craft.js';
+import { SpringDamper1D, ContainerFluidODE, RotationalDrumODE, MuJoCoTrajectoryPlayer } from '../harness/physics_kernel.js';
+import { UniversalVRRig } from '../harness/vr_rig.js';
+
+// ============================================================================
+// 1. RENDERER, SCENE & UNIVERSAL UTILITY-ROOM IBL (ZERO CUSTOM SHADER HACKS!)
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#d7dae0');
+scene.environment = createStudioIBL(renderer, 'utility_room');
+
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.03, 25);
+camera.position.set(0.06, 1.04, 2.02);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(-0.04, 0.56, -0.18);
+controls.minDistance = 0.45;
+controls.maxDistance = 4.2;
+controls.maxPolarAngle = Math.PI * 0.50;
+controls.update();
+
+// Load real MuJoCo-simulated ground-truth trajectories if present
+const mjPlayer = new MuJoCoTrajectoryPlayer();
+mjPlayer.load('../mujoco_cache/blind_test_laundry_room_trajectories.json');
+
+// ============================================================================
+// 2. HARNESS SDK & SURVEY-GROUNDED CAUSAL WORKFLOW STATE
+// ============================================================================
+const harness = new WorldHarnessSDK({
+  title: 'Blind Test · Laundry Room & Washer',
+  description: 'Built 100% on universal CWM-Harness v3 (asset_craft + physics_kernel + MuJoCo 3.16 grounding). Multi-region garment loading, detergent dosing, door interlock & drum spin ODE.',
+  scene, camera, renderer, controls,
+  initialState: {
+    washer_status: 'idle',          // 'idle' | 'washing' | 'spinning' | 'paused' | 'done'
+    program_mode: 'normal_40c',     // 'normal_40c' | 'heavy_60c' | 'quick_30c'
+    door_open: false,
+    door_locked: false,
+    drawer_open: false,
+    detergent_cap_open: false,
+    detergent_doses_bottle: 3,      // Survey initial state: 3 doses!
+    detergent_doses_drawer: 0,      // Must pour >=1 before start!
+    garment_01_loc: 'shelf',        // 'shelf' | 'drum' | 'basket'
+    garment_02_loc: 'shelf',        // 'shelf' | 'drum' | 'basket'
+    garment_01_stain: 1.0,          // 1.0 (soiled) -> 0.0 (sparkling clean!)
+    garment_02_stain: 1.0,
+    drum_water_level_m: 0.0,
+    drum_suds_level: 0.0,
+    drum_rpm: 0.0,
+    cycle_progress_pct: 0.0
+  }
+});
+
+harness.registerCameraPreset('pov', { position: [0.06, 1.04, 2.02], target: [-0.04, 0.56, -0.18], fov: 46 });
+harness.registerCameraPreset('hero_34', { position: [1.35, 1.24, 1.85], target: [-0.08, 0.52, -0.20], fov: 45 });
+harness.registerCameraPreset('closeup_washer', { position: [0.22, 0.64, 0.96], target: [0.0, 0.50, -0.12], fov: 42 });
+harness.registerCameraPreset('closeup_shelf_garments', { position: [-0.32, 1.18, 0.54], target: [-0.88, 0.82, -0.32], fov: 42 });
+harness.registerCameraPreset('closeup_detergent', { position: [0.44, 1.12, 0.24], target: [0.14, 0.96, -0.24], fov: 40 });
+harness.registerCameraPreset('top_down', { position: [0.0, 2.45, 0.55], target: [-0.05, 0.25, -0.20], fov: 48 });
+
+// ============================================================================
+// 3. UNIVERSAL COUPLED PBR MATERIALS (FROM harness/asset_craft.js!)
+// ============================================================================
+const tileMat = MaterialCraft.tileFloor({ base: '#e5e3dc', grout: '#b4b1a8', tiles: 6, repeat: [3.2, 2.8] });
+const wallMat = new THREE.MeshStandardMaterial({ color: '#e6e8ec', roughness: 0.82 });
+const oakMat = MaterialCraft.wood({ base: '#8c6239', grain: '#573619', highlight: '#ad8052', varnished: true });
+const enamelMat = MaterialCraft.paintedApplianceEnamel({ color: '#f3f5f8', roughness: 0.18, clearcoat: 0.88 });
+const chromeMat = MaterialCraft.brushedMetal({ base: '#cfd5dc', dark: '#7c848e', roughness: 0.42, metalness: 0.96 });
+const darkTrimMat = MaterialCraft.glossyPlastic({ color: '#1b2029', roughness: 0.28, clearcoat: 0.5 });
+const glassDoorMat = MaterialCraft.temperedGlass({ tint: '#c5e2f5', opacity: 0.34 });
+const detergentBlueMat = MaterialCraft.glossyPlastic({ color: '#1d63dc', roughness: 0.22, clearcoat: 0.65 });
+const detergentCapMat = MaterialCraft.glossyPlastic({ color: '#f59e0b', roughness: 0.24, clearcoat: 0.55 });
+const basketWickerMat = MaterialCraft.wovenFabric({ color: '#b89468', weaveDark: '#7a5934', roughness: 0.88, repeat: [6, 4] });
+const garment1Mat = MaterialCraft.wovenFabric({ color: '#3b649c', weaveDark: '#1e3a63', roughness: 0.92, repeat: [3, 3] });
+const garment2Mat = MaterialCraft.wovenFabric({ color: '#b53f3a', weaveDark: '#6e1e1b', roughness: 0.94, repeat: [3, 3] });
+
+// ============================================================================
+// 4. UTILITY ROOM ARCHITECTURE: TILED FLOOR, BACK WALL & OAK STORAGE SHELF
+// ============================================================================
+const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.06, 3.2), tileMat);
+floorMesh.position.set(0, -0.03, 0); floorMesh.receiveShadow = true; scene.add(floorMesh);
+const backWall = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.6, 0.08), wallMat);
+backWall.position.set(0, 1.25, -0.64); backWall.receiveShadow = true; scene.add(backWall);
+const baseboard = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.09, 0.025), new THREE.MeshStandardMaterial({ color: '#f2f3f5', roughness: 0.55 }));
+baseboard.position.set(0, 0.045, -0.59); baseboard.receiveShadow = true; scene.add(baseboard);
+
+harness.registerEntity('tile_floor', {
+  object3D: floorMesh, category: 'surface', label: 'Ceramic Tile Floor',
+  physics: { material: 'ceramic_tile', mass_kg: 400, friction: 0.62 }
+});
+
+// Sculpted Oak Storage Shelf (Left Region: holds garment.01 & garment.02 initially!)
+const shelfGroup = new THREE.Group();
+shelfGroup.position.set(-0.88, 0.0, -0.34);
+for (const sy of [0.04, 0.40, 0.76]) {
+  const plank = new THREE.Mesh(GeometryCraft.beveledBox(0.76, 0.028, 0.42, { radius: 0.008, bevel: 0.004 }), oakMat);
+  plank.position.y = sy; plank.castShadow = true; plank.receiveShadow = true; shelfGroup.add(plank);
+}
+for (const sx of [-0.35, 0.35]) {
+  for (const sz of [-0.18, 0.18]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.78, 16), darkTrimMat);
+    post.position.set(sx, 0.39, sz); post.castShadow = true; shelfGroup.add(post);
+  }
+}
+scene.add(shelfGroup);
+harness.registerEntity('storage_shelf', {
+  object3D: shelfGroup, category: 'surface', label: 'Oak Storage Shelf', supportedBy: 'tile_floor',
+  physics: { material: 'varnished_oak', mass_kg: 28, friction: 0.52 }
+});
+
+// ============================================================================
+// 5. SCULPTED FRONT-LOAD WASHING MACHINE (BEVELED ENAMEL + ROTATING DRUM + DOOR + DRAWER + LED!)
+// ============================================================================
+const washerGroup = new THREE.Group();
+washerGroup.position.set(0.0, 0.0, -0.25);
+
+// Beveled enameled cabinet housing with REAL circular porthole cutout on front face!
+const frontFaceShape = GeometryCraft.roundedRectShape(0.604, 0.844, 0.018);
+const portholeCut = new THREE.Path();
+portholeCut.absarc(0, 0.008, 0.212, 0, Math.PI * 2, true);
+frontFaceShape.holes.push(portholeCut);
+const frontPanelGeo = new THREE.ExtrudeGeometry(frontFaceShape, {
+  depth: 0.022, curveSegments: 32, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 5
+});
+const frontPanel = new THREE.Mesh(frontPanelGeo, enamelMat);
+frontPanel.position.set(0, 0.43, 0.27); frontPanel.castShadow = true; frontPanel.receiveShadow = true;
+washerGroup.add(frontPanel);
+
+// Rear/side cabinet enclosure behind the open front porthole face
+const rearCabinet = new THREE.Mesh(GeometryCraft.beveledBox(0.62, 0.86, 0.56, { radius: 0.018, bevel: 0.010 }), enamelMat);
+rearCabinet.position.set(0, 0, -0.02); rearCabinet.castShadow = true; rearCabinet.receiveShadow = true;
+washerGroup.add(rearCabinet);
+// Dark recessed interior tub shadow backplane right behind drum so porthole looks genuinely deep!
+const drumInteriorBack = new THREE.Mesh(new THREE.CircleGeometry(0.218, 36), new THREE.MeshStandardMaterial({ color: '#2b323d', roughness: 0.5, metalness: 0.7 }));
+drumInteriorBack.position.set(0, 0.43, 0.08); washerGroup.add(drumInteriorBack);
+
+// Dark front control fascia strip
+const fascia = new THREE.Mesh(GeometryCraft.beveledBox(0.58, 0.135, 0.02, { radius: 0.008, bevel: 0.003 }), darkTrimMat);
+fascia.position.set(0, 0.71, 0.296); washerGroup.add(fascia);
+
+// Recessed Stainless Steel Rotating Drum & Perforations (positioned cleanly inside cutout z = 0.09..0.28!)
+const drumPivot = new THREE.Group();
+drumPivot.position.set(0, 0.43, 0.18);
+const drumWall = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.22, 36, 1, true), chromeMat);
+drumWall.rotation.x = Math.PI / 2; drumWall.material.side = THREE.BackSide; drumPivot.add(drumWall);
+const drumBack = new THREE.Mesh(new THREE.CircleGeometry(0.205, 36), chromeMat);
+drumBack.position.z = -0.09; drumPivot.add(drumBack);
+// 3 internal tumbling lifter paddles inside drum!
+for (let i = 0; i < 3; i++) {
+  const ang = (i / 3) * Math.PI * 2;
+  const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.026, 0.19), enamelMat);
+  paddle.position.set(Math.cos(ang) * 0.185, Math.sin(ang) * 0.185, 0);
+  paddle.rotation.z = ang + Math.PI / 2;
+  drumPivot.add(paddle);
+}
+washerGroup.add(drumPivot);
+
+// EPDM Dark Rubber Door Seal Gasket
+const gasket = new THREE.Mesh(new THREE.TorusGeometry(0.216, 0.022, 16, 40), new THREE.MeshStandardMaterial({ color: '#303640', roughness: 0.78 }));
+gasket.position.set(0, 0.43, 0.298); washerGroup.add(gasket);
+
+// Dynamic Translucent Drum Water + Foaming Suds visibly sloshing right inside porthole!
+const drumWaterMat = new THREE.MeshPhysicalMaterial({
+  color: '#7dd3fc', transparent: true, opacity: 0.62, roughness: 0.08, clearcoat: 1.0, side: THREE.DoubleSide
+});
+const drumWaterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.16, 28, 1, false, Math.PI * 0.5, Math.PI), drumWaterMat);
+drumWaterMesh.rotation.z = Math.PI / 2; drumWaterMesh.rotation.y = Math.PI / 2;
+drumWaterMesh.position.set(0, 0.35, 0.22); drumWaterMesh.visible = false;
+washerGroup.add(drumWaterMesh);
+
+const sudsBubbles = [];
+const sudGeo = new THREE.SphereGeometry(0.020, 10, 8);
+const sudMat = new THREE.MeshPhysicalMaterial({ color: '#f8fcff', transparent: true, opacity: 0.90, roughness: 0.18 });
+for (let i = 0; i < 36; i++) {
+  const b = new THREE.Mesh(sudGeo, sudMat); b.visible = false;
+  washerGroup.add(b);
+  sudsBubbles.push({ mesh: b, ang: Math.random() * Math.PI * 2, rad: 0.03 + Math.random() * 0.145, z: 0.19 + Math.random() * 0.085, sc: 0.6 + Math.random() * 0.95 });
+}
+
+scene.add(washerGroup);
+harness.registerEntity('washer_body', {
+  object3D: washerGroup, category: 'surface', label: 'Front-Load Washer Chassis', supportedBy: 'tile_floor',
+  physics: { material: 'enameled_steel', mass_kg: 68, friction: 0.65 }
+});
+
+// --- Hinged Chrome & Tempered Glass Porthole Door (washer_door) ---
+const doorHingePivot = new THREE.Group();
+doorHingePivot.position.set(-0.22, 0.43, 0.065); // Left hinge at front of washer (z = -0.25 + 0.315 = 0.065)
+const doorRing = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.024, 18, 44), chromeMat);
+doorRing.position.set(0.22, 0, 0.012); doorRing.castShadow = true; doorHingePivot.add(doorRing);
+const doorInnerTrim = new THREE.Mesh(new THREE.TorusGeometry(0.184, 0.012, 12, 36), darkTrimMat);
+doorInnerTrim.position.set(0.22, 0, 0.016); doorHingePivot.add(doorInnerTrim);
+const doorGlass = new THREE.Mesh(new THREE.SphereGeometry(0.184, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.42), glassDoorMat);
+doorGlass.rotation.x = Math.PI / 2; doorGlass.scale.set(1, 1, 0.42);
+doorGlass.position.set(0.22, 0, 0.02); doorHingePivot.add(doorGlass);
+const doorHandle = new THREE.Mesh(GeometryCraft.beveledBox(0.022, 0.095, 0.028, { radius: 0.006, bevel: 0.003 }), chromeMat);
+doorHandle.position.set(0.415, -0.047, 0.024); doorHingePivot.add(doorHandle);
+scene.add(doorHingePivot);
+
+harness.registerEntity('washer_door', {
+  object3D: doorHingePivot, category: 'prop', label: 'Hinged Glass Porthole Door', interactable: true,
+  allowOverlapWith: ['washer_body', 'garment_01', 'garment_02'],
+  physics: { material: 'tempered_glass_and_chrome', mass_kg: 3.2, friction: 0.35 }
+});
+
+// --- Sliding Detergent Dispenser Drawer (washer_dispenser) ---
+const dispenserGroup = new THREE.Group();
+dispenserGroup.position.set(-0.195, 0.725, 0.055);
+const drawerFace = new THREE.Mesh(GeometryCraft.beveledBox(0.165, 0.105, 0.022, { radius: 0.008, bevel: 0.004 }), enamelMat);
+drawerFace.castShadow = true; dispenserGroup.add(drawerFace);
+const drawerTray = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.068, 0.18), new THREE.MeshStandardMaterial({ color: '#dde2ea', roughness: 0.45 }));
+drawerTray.position.set(0, 0.04, -0.095); dispenserGroup.add(drawerTray);
+// Visible blue liquid detergent pool inside tray when dosed!
+const drawerPool = new THREE.Mesh(
+  new THREE.BoxGeometry(0.11, 0.016, 0.11),
+  new THREE.MeshPhysicalMaterial({ color: '#2563eb', roughness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.88 })
+);
+drawerPool.position.set(0, 0.068, -0.08); drawerPool.visible = false; dispenserGroup.add(drawerPool);
+scene.add(dispenserGroup);
+
+harness.registerEntity('washer_dispenser', {
+  object3D: dispenserGroup, category: 'prop', label: 'Sliding Detergent Drawer', interactable: true,
+  allowOverlapWith: ['washer_body'],
+  physics: { material: 'abs_plastic', mass_kg: 0.45, friction: 0.32 }
+});
+
+// --- Rotary Program Dial & Dynamic LED Display (washer_controls) ---
+const controlsGroup = new THREE.Group();
+controlsGroup.position.set(0.03, 0.775, 0.062);
+const dialKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.039, 0.026, 28), chromeMat);
+dialKnob.rotation.x = Math.PI / 2; dialKnob.castShadow = true; controlsGroup.add(dialKnob);
+const dialIndicator = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.018, 0.006), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+dialIndicator.position.set(0, 0.022, 0.014); dialKnob.add(dialIndicator);
+
+// Dynamic Live Canvas LED Status Screen!
+const ledCanvas = document.createElement('canvas'); ledCanvas.width = 256; ledCanvas.height = 96;
+const ledCtx = ledCanvas.getContext('2d');
+const ledTex = new THREE.CanvasTexture(ledCanvas); ledTex.colorSpace = THREE.SRGBColorSpace;
+const ledScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.068), new THREE.MeshBasicMaterial({ map: ledTex }));
+ledScreen.position.set(0.155, 0.0, 0.002); controlsGroup.add(ledScreen);
+scene.add(controlsGroup);
+
+function updateLedScreen(st) {
+  ledCtx.fillStyle = '#070b14'; ledCtx.fillRect(0, 0, 256, 96);
+  ledCtx.strokeStyle = st.door_locked ? '#ef4444' : '#38bdf8'; ledCtx.lineWidth = 3; ledCtx.strokeRect(4, 4, 248, 88);
+  ledCtx.fillStyle = st.washer_status === 'done' ? '#4ade80' : '#7dd3fc';
+  ledCtx.font = 'bold 24px monospace';
+  ledCtx.fillText(st.washer_status.toUpperCase(), 16, 36);
+  ledCtx.fillStyle = '#e2e8f0'; ledCtx.font = '16px monospace';
+  ledCtx.fillText(`${Math.round(st.drum_rpm)} RPM  ${Math.round(st.cycle_progress_pct)}%`, 16, 62);
+  ledCtx.fillStyle = st.door_locked ? '#f87171' : '#94a3b8'; ledCtx.font = '14px monospace';
+  ledCtx.fillText(st.door_locked ? 'DOOR LOCKED' : `DOSE:${st.detergent_doses_drawer} ${st.program_mode}`, 16, 84);
+  ledTex.needsUpdate = true;
+}
+
+harness.registerEntity('washer_controls', {
+  object3D: controlsGroup, category: 'prop', label: 'Washer Program Dial & LED', interactable: true,
+  allowOverlapWith: ['washer_body'],
+  physics: { material: 'machined_aluminum', mass_kg: 0.12, friction: 0.3 }
+});
+
+// ============================================================================
+// 6. MULTI-REGION PROPS: GARMENT.01, GARMENT.02, DETERGENT BOTTLE, WOVEN BASKET
+// ============================================================================
+function buildGarment(mat, stainSeed, pos) {
+  const g = new THREE.Group();
+  const cloth = new THREE.Mesh(GeometryCraft.foldedFabric(0.26, 0.056, 0.22, { seed: stainSeed }), mat);
+  cloth.castShadow = true; cloth.receiveShadow = true; g.add(cloth);
+  const stainMat = new THREE.MeshStandardMaterial({
+    map: MaterialCraft.radialGlowTex('rgba(105,68,28,0.85)', 'rgba(120,82,36,0.45)'),
+    transparent: true, opacity: 0.92, roughness: 0.95, depthWrite: false
+  });
+  const stain = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.12), stainMat);
+  stain.rotation.x = -Math.PI / 2; stain.position.y = 0.060; stain.userData.nonPhysical = true;
+  g.add(stain);
+  g.position.set(...pos);
+  scene.add(g);
+  return { group: g, stainMat };
+}
+
+const g1ShelfPos = new THREE.Vector3(-1.04, 0.788, -0.32);
+const g2ShelfPos = new THREE.Vector3(-0.70, 0.788, -0.32);
+const g1 = buildGarment(garment1Mat, 3, g1ShelfPos.toArray());
+const g2 = buildGarment(garment2Mat, 9, g2ShelfPos.toArray());
+
+harness.registerEntity('garment_01', {
+  object3D: g1.group, category: 'prop', label: 'Indigo Shirt (garment.01)', supportedBy: 'storage_shelf', interactable: true,
+  allowOverlapWith: ['washer_body', 'washer_door', 'basket', 'garment_02'],
+  physics: { material: 'woven_cotton', mass_kg: 0.38, friction: 0.75 }
+});
+harness.registerEntity('garment_02', {
+  object3D: g2.group, category: 'prop', label: 'Crimson Sweater (garment.02)', supportedBy: 'storage_shelf', interactable: true,
+  allowOverlapWith: ['washer_body', 'washer_door', 'basket', 'garment_01'],
+  physics: { material: 'woven_wool', mass_kg: 0.52, friction: 0.78 }
+});
+
+// Sculpted Blue Liquid Detergent Bottle (3 doses!) on Washer Top (y = 0.86)
+const bottleGroup = new THREE.Group();
+bottleGroup.position.set(0.19, 0.86, -0.26);
+const bShape = new THREE.Shape();
+bShape.moveTo(-0.048, 0); bShape.lineTo(0.048, 0);
+bShape.quadraticCurveTo(0.062, 0, 0.062, 0.02); bShape.lineTo(0.058, 0.165);
+bShape.quadraticCurveTo(0.054, 0.195, 0.025, 0.205); bShape.lineTo(-0.042, 0.205);
+bShape.quadraticCurveTo(-0.062, 0.20, -0.062, 0.17); bShape.lineTo(-0.058, 0.02); bShape.quadraticCurveTo(-0.056, 0, -0.048, 0);
+const bHandle = new THREE.Path();
+bHandle.moveTo(-0.044, 0.13); bHandle.lineTo(-0.018, 0.13); bHandle.lineTo(-0.018, 0.18); bHandle.lineTo(-0.044, 0.18); bHandle.closePath();
+bShape.holes.push(bHandle);
+const bottleGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.056, curveSegments: 24, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.010, bevelSegments: 8 });
+bottleGeo.translate(0, 0.010, -0.028);
+const bottleMesh = new THREE.Mesh(bottleGeo, detergentBlueMat);
+bottleMesh.castShadow = true; bottleMesh.receiveShadow = true; bottleGroup.add(bottleMesh);
+
+const bottleCap = new THREE.Mesh(GeometryCraft.sculptedLathe([[0, 0], [0.020, 0], [0.021, 0.036], [0.018, 0.042], [0, 0.042]], 24), detergentCapMat);
+bottleCap.position.set(0.018, 0.214, 0); bottleCap.castShadow = true; bottleGroup.add(bottleCap);
+scene.add(bottleGroup);
+
+harness.registerEntity('detergent_bottle', {
+  object3D: bottleGroup, category: 'prop', label: 'Liquid Detergent Bottle', supportedBy: 'washer_body', interactable: true,
+  allowOverlapWith: ['washer_dispenser'],
+  physics: { material: 'hdpe_plastic', mass_kg: 1.65, friction: 0.44, doses_initial: 3 }
+});
+
+// Sculpted Woven Laundry Basket on Floor Right (y = 0.0)
+const basketGroup = new THREE.Group();
+basketGroup.position.set(0.76, 0.0, -0.04);
+const basketWall = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.165, 0.34, 32, 1, true), basketWickerMat);
+basketWall.position.y = 0.17; basketWall.castShadow = true; basketWall.receiveShadow = true; basketGroup.add(basketWall);
+const basketFloor = new THREE.Mesh(new THREE.CircleGeometry(0.165, 32), basketWickerMat);
+basketFloor.rotation.x = -Math.PI / 2; basketFloor.position.y = 0.008; basketGroup.add(basketFloor);
+const basketRim = new THREE.Mesh(new THREE.TorusGeometry(0.216, 0.013, 12, 36), oakMat);
+basketRim.rotation.x = Math.PI / 2; basketRim.position.y = 0.34; basketRim.castShadow = true; basketGroup.add(basketRim);
+scene.add(basketGroup);
+
+harness.registerEntity('basket', {
+  object3D: basketGroup, category: 'prop', label: 'Woven Laundry Basket', supportedBy: 'tile_floor', interactable: true,
+  allowOverlapWith: ['garment_01', 'garment_02'],
+  physics: { material: 'woven_wicker_pp', mass_kg: 1.15, friction: 0.58 }
+});
+
+// Automatically mount grounded Contact AO shadows for all resting entities!
+autoMountContactShadows(harness, { opacity: 0.36 });
+
+// ============================================================================
+// 7. UNIVERSAL CONTINUOUS SOLVERS + 3-TIER INTERACTION GRAPH
+// ============================================================================
+const doorSpring = new SpringDamper1D(0, { omega: 8.5, zeta: 0.78, min: -2.05, max: 0.02 });
+const drawerSpring = new SpringDamper1D(0, { omega: 10.0, zeta: 0.82, min: 0.0, max: 0.17 });
+const dialSpring = new SpringDamper1D(0, { omega: 12.0, zeta: 0.75 });
+const basketXSpring = new SpringDamper1D(0.76, { omega: 7.0, zeta: 0.82 });
+const basketRockSpring = new SpringDamper1D(0, { omega: 11.0, zeta: 0.25 });
+const bottleXSpring = new SpringDamper1D(0.19, { omega: 8.0, zeta: 0.80 });
+const drumFluid = new ContainerFluidODE({ maxLevel: 0.16, inflowCoeff: 0.09, drainCoeff: 0.26, ambientTempC: 22 });
+const drumRot = new RotationalDrumODE({ maxRpm: 1200, accelRate: 2.2, drag: 1.8 });
+
+let pourAnimT = 0;
+let washTimer = 0;
+const CYCLE_DURATION_S = 5.2; // Continuous Fill -> Agitate/Wash -> High-RPM Spin -> Drain -> Unlock!
+
+// --- Step 2.2: Register Pairwise Edges ---
+harness.registerEdge('washer_door', 'washer_controls', { label: 'Interlock Door Lock & Start Gate', mechanism: 'start requires closed door; running engages solenoid lock until safe', physicsLaw: 'door_locked = (status in [washing, spinning])' });
+harness.registerEdge('garment_01', 'washer_door', { label: 'Portal Clearance & Loading', mechanism: 'Loading/unloading garment.01 requires open unlocked porthole', physicsLaw: 'portal_open = door_open && !door_locked' });
+harness.registerEdge('garment_02', 'washer_door', { label: 'Portal Clearance & Loading', mechanism: 'Loading/unloading garment.02 requires open unlocked porthole', physicsLaw: 'portal_open = door_open && !door_locked' });
+harness.registerEdge('detergent_bottle', 'washer_dispenser', { label: 'Cap-Open Viscous Pour Into Drawer', mechanism: 'Pours 1 blue surfactant dose when cap & drawer open', physicsLaw: 'doses_bottle -= 1; doses_drawer += 1' });
+harness.registerEdge('washer_controls', 'washer_dispenser', { label: 'Cycle Consumes Dose -> Suds & Cleaning ODE', mechanism: 'Wash consumes 1 dose to fuel ContainerFluidODE foam & stain removal', physicsLaw: 'dStain/dt = -k * suds * (T/35) * |rpm|' });
+harness.registerEdge('garment_01', 'basket', { label: 'Cross-Region Clean Unload Into Basket', mechanism: 'Unloads washed garment from drum to basket preserving clean state', physicsLaw: 'cross-region state conservation' });
+
+// --- Step 2.1 + 2.2 Actions (EVERY entity >= 3 interactions!) ---
+harness.registerAction('door_open_close', {
+  label: 'Door: Open / Close Porthole', tier: 'edge', entities: ['washer_door', 'washer_controls'],
+  physicsLaw: 'Spring-damped hinge (-108 deg <-> 0 deg), strictly blocked while solenoid door_locked!',
+  precondition: (s) => !s.door_locked ? { ok: true } : { ok: false, reason: 'INTERLOCK LOCKED! Cannot open porthole door while washing machine is running!' },
+  execute: (s) => {
+    s.door_open = !s.door_open;
+    doorSpring.setTarget(s.door_open ? -1.85 : 0.0);
+    return { note: s.door_open ? 'Swung chrome glass porthole door open.' : 'Closed & latched porthole door.' };
+  }
+});
+harness.registerAction('door_push_slam', {
+  label: 'Door: Nudge / Swing Latch', tier: 'node', entities: ['washer_door'],
+  physicsLaw: 'Rotational velocity impulse damped by hinge viscosity',
+  precondition: (s) => !s.door_locked ? { ok: true } : { ok: false, reason: 'Door is solenoid-locked during cycle.' },
+  execute: () => { doorSpring.impulse(-2.2); return { note: 'Nudged porthole door on damped hinge.' }; }
+});
+harness.registerAction('door_inspect_seal', {
+  label: 'Door: Inspect Gasket Seal', tier: 'node', entities: ['washer_door'],
+  physicsLaw: 'Checks waterproof EPDM gasket alignment',
+  execute: () => { harness.setCameraPreset('closeup_washer'); return { note: 'Inspecting chrome porthole & EPDM waterproof seal.' }; }
+});
+
+harness.registerAction('dispenser_slide', {
+  label: 'Drawer: Pull Out / Push In', tier: 'node', entities: ['washer_dispenser'],
+  physicsLaw: 'Linear damped slide along track (0 <-> 0.16m)',
+  execute: (s) => {
+    s.drawer_open = !s.drawer_open;
+    drawerSpring.setTarget(s.drawer_open ? 0.155 : 0.0);
+    return { note: s.drawer_open ? 'Pulled out detergent dispenser drawer.' : 'Pushed detergent drawer closed.' };
+  }
+});
+harness.registerAction('dispenser_flush_check', {
+  label: 'Drawer: Check Siphon Chamber', tier: 'node', entities: ['washer_dispenser'],
+  physicsLaw: 'Inspects detergent reservoir dose count',
+  execute: (s) => ({ note: `Dispenser currently holds ${s.detergent_doses_drawer} dose(s) of liquid detergent.` })
+});
+harness.registerAction('dispenser_nudge', {
+  label: 'Drawer: Tap Rail Detent', tier: 'node', entities: ['washer_dispenser'],
+  physicsLaw: 'Elastic spring tap on slide rail',
+  execute: () => { drawerSpring.impulse(0.65); return { note: 'Tapped dispenser drawer slide track.' }; }
+});
+
+harness.registerAction('controls_cycle_mode', {
+  label: 'Controls: Turn Program Dial', tier: 'node', entities: ['washer_controls'],
+  physicsLaw: 'Rotary dial sets wash temperature (30/40/60C) & spin RPM (600/800/1200)',
+  precondition: (s) => (s.washer_status === 'idle' || s.washer_status === 'done') ? { ok: true } : { ok: false, reason: 'Cannot change program while cycle is active.' },
+  execute: (s) => {
+    const modes = ['normal_40c', 'heavy_60c', 'quick_30c'];
+    const idx = (modes.indexOf(s.program_mode) + 1) % modes.length;
+    s.program_mode = modes[idx];
+    dialSpring.setTarget(idx * 0.9 - 0.9);
+    return { note: `Dial turned to ${s.program_mode.toUpperCase()}.` };
+  }
+});
+harness.registerAction('controls_start_wash', {
+  label: 'Controls: START Wash Cycle', tier: 'edge',
+  entities: ['washer_controls', 'washer_door', 'washer_dispenser', 'garment_01', 'garment_02'],
+  physicsLaw: 'Preconditions: garment.01 & garment.02 loaded + >=1 detergent dose + door & drawer closed -> locks door, consumes dose, runs fill->wash->spin->drain->unlock ODE!',
+  precondition: (s) => {
+    if (s.washer_status === 'washing' || s.washer_status === 'spinning') return { ok: false, reason: 'Wash cycle is already running.' };
+    if (s.garment_01_loc !== 'drum' || s.garment_02_loc !== 'drum') return { ok: false, reason: 'Precondition failed: Both garment.01 and garment.02 must be loaded in the drum!' };
+    if (s.detergent_doses_drawer < 1) return { ok: false, reason: 'Precondition failed: Add 1 dose of detergent to the dispenser drawer first!' };
+    if (s.door_open) return { ok: false, reason: 'Precondition failed: Close the porthole door before starting!' };
+    if (s.drawer_open) return { ok: false, reason: 'Precondition failed: Push the detergent drawer closed first!' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.detergent_doses_drawer -= 1;
+    s.washer_status = 'washing';
+    s.door_locked = true;
+    s.cycle_progress_pct = 0;
+    washTimer = 0;
+    drumFluid.addSolute(0.95);
+    return { note: 'Wash STARTED! Door solenoid LOCKED, 1 detergent dose consumed, drum filling & tumbling!' };
+  }
+});
+harness.registerAction('controls_pause_resume', {
+  label: 'Controls: Pause / Resume', tier: 'node', entities: ['washer_controls'],
+  physicsLaw: 'Brakes drum rotational inertia via viscous drag ODE',
+  precondition: (s) => (s.washer_status === 'washing' || s.washer_status === 'spinning' || s.washer_status === 'paused') ? { ok: true } : { ok: false, reason: 'Machine is not currently running.' },
+  execute: (s) => {
+    s.washer_status = s.washer_status === 'paused' ? 'washing' : 'paused';
+    return { note: s.washer_status === 'paused' ? 'Cycle PAUSED — drum decelerating smoothly.' : 'Cycle RESUMED.' };
+  }
+});
+
+harness.registerAction('garment1_load_drum', {
+  label: 'Garment 01: Load Into Drum', tier: 'edge', entities: ['garment_01', 'washer_door'],
+  physicsLaw: 'Requires open unlocked porthole; transfers garment.01 from shelf/basket into drum',
+  precondition: (s) => {
+    if (!s.door_open || s.door_locked) return { ok: false, reason: 'Open the unlocked washer door first!' };
+    if (s.garment_01_loc === 'drum') return { ok: false, reason: 'garment.01 is already inside the drum.' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.garment_01_loc = 'drum';
+    harness.setEntitySupport('garment_01', null);
+    return { note: 'Loaded Indigo Shirt (garment.01) into stainless steel drum.' };
+  }
+});
+harness.registerAction('garment1_unload_basket', {
+  label: 'Garment 01: Unload to Basket', tier: 'edge', entities: ['garment_01', 'basket'],
+  physicsLaw: 'Requires open unlocked door & garment inside drum; preserves washed cleanliness across regions',
+  precondition: (s) => {
+    if (!s.door_open || s.door_locked) return { ok: false, reason: 'Washer door must be unlocked and open!' };
+    if (s.garment_01_loc !== 'drum') return { ok: false, reason: 'garment.01 is not inside the drum.' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.garment_01_loc = 'basket';
+    harness.setEntitySupport('garment_01', null);
+    return { note: `Unloaded garment.01 into basket (stain=${s.garment_01_stain.toFixed(2)}).` };
+  }
+});
+harness.registerAction('garment1_shake_dust', {
+  label: 'Garment 01: Shake Folded Shirt', tier: 'node', entities: ['garment_01'],
+  physicsLaw: 'Elastic cloth impulse on shelf/basket',
+  execute: () => { g1.group.rotation.y += 0.22; return { note: 'Shook indigo shirt.' }; }
+});
+
+harness.registerAction('garment2_load_drum', {
+  label: 'Garment 02: Load Into Drum', tier: 'edge', entities: ['garment_02', 'washer_door'],
+  physicsLaw: 'Requires open unlocked porthole; transfers garment.02 into drum',
+  precondition: (s) => {
+    if (!s.door_open || s.door_locked) return { ok: false, reason: 'Open the unlocked washer door first!' };
+    if (s.garment_02_loc === 'drum') return { ok: false, reason: 'garment.02 is already inside the drum.' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.garment_02_loc = 'drum';
+    harness.setEntitySupport('garment_02', null);
+    return { note: 'Loaded Crimson Sweater (garment.02) into stainless steel drum.' };
+  }
+});
+harness.registerAction('garment2_unload_basket', {
+  label: 'Garment 02: Unload to Basket', tier: 'edge', entities: ['garment_02', 'basket'],
+  physicsLaw: 'Transfers garment.02 from open drum to floor laundry basket',
+  precondition: (s) => {
+    if (!s.door_open || s.door_locked) return { ok: false, reason: 'Washer door must be unlocked and open!' };
+    if (s.garment_02_loc !== 'drum') return { ok: false, reason: 'garment.02 is not inside the drum.' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.garment_02_loc = 'basket';
+    harness.setEntitySupport('garment_02', null);
+    return { note: `Unloaded garment.02 into basket (stain=${s.garment_02_stain.toFixed(2)}).` };
+  }
+});
+harness.registerAction('garment2_shake_dust', {
+  label: 'Garment 02: Shake Folded Sweater', tier: 'node', entities: ['garment_02'],
+  physicsLaw: 'Elastic cloth impulse on shelf/basket',
+  execute: () => { g2.group.rotation.y -= 0.22; return { note: 'Shook crimson sweater.' }; }
+});
+
+harness.registerAction('detergent_toggle_cap', {
+  label: 'Detergent: Unscrew / Close Cap', tier: 'node', entities: ['detergent_bottle'],
+  physicsLaw: 'Threaded cap seal — must be open to pour detergent dose!',
+  execute: (s) => {
+    s.detergent_cap_open = !s.detergent_cap_open;
+    return { note: s.detergent_cap_open ? 'Unscrewed amber detergent cap.' : 'Closed detergent cap.' };
+  }
+});
+harness.registerAction('detergent_pour_dose', {
+  label: 'Detergent: Pour 1 Dose Into Drawer', tier: 'edge', entities: ['detergent_bottle', 'washer_dispenser'],
+  physicsLaw: 'Precondition: cap open + drawer open + doses > 0 -> tilts bottle & transfers 1 dose!',
+  precondition: (s) => {
+    if (!s.detergent_cap_open) return { ok: false, reason: 'Unscrew the detergent bottle cap first!' };
+    if (!s.drawer_open) return { ok: false, reason: 'Pull out the detergent dispenser drawer first!' };
+    if (s.detergent_doses_bottle <= 0) return { ok: false, reason: 'Detergent bottle is empty (0 doses left)!' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.detergent_doses_bottle -= 1;
+    s.detergent_doses_drawer += 1;
+    pourAnimT = 1.0;
+    return { note: `Poured 1 blue detergent dose into drawer (${s.detergent_doses_bottle} left in bottle).` };
+  }
+});
+harness.registerAction('detergent_slide_top', {
+  label: 'Detergent: Slide on Washer Top', tier: 'node', entities: ['detergent_bottle'],
+  physicsLaw: 'Coulomb friction damped slide across enameled washer lid',
+  execute: () => {
+    bottleXSpring.setTarget(bottleXSpring.target > 0.12 ? 0.04 : 0.21);
+    return { note: 'Slid detergent bottle across washer top.' };
+  }
+});
+
+harness.registerAction('basket_slide_closer', {
+  label: 'Basket: Slide Closer to Washer', tier: 'node', entities: ['basket'],
+  physicsLaw: 'Friction-damped slide across ceramic tile floor',
+  execute: () => {
+    basketXSpring.setTarget(basketXSpring.target > 0.65 ? 0.56 : 0.78);
+    return { note: 'Slid woven laundry basket across ceramic tile floor.' };
+  }
+});
+harness.registerAction('basket_rotate', {
+  label: 'Basket: Rotate Basket', tier: 'node', entities: ['basket'],
+  physicsLaw: 'Rotates woven basket around vertical axis',
+  execute: () => { basketGroup.rotation.y += 0.55; return { note: 'Rotated laundry basket.' }; }
+});
+harness.registerAction('basket_shake_settle', {
+  label: 'Basket: Rock & Settle Clothes', tier: 'node', entities: ['basket'],
+  physicsLaw: 'Under-damped rocking oscillation settles loaded garments',
+  execute: () => { basketRockSpring.impulse(3.5); return { note: 'Rocked laundry basket to settle garments.' }; }
+});
+
+// --- Step 2.3: MULTI-OBJECT COMPOSITIONAL WORKFLOWS (From Survey!) ---
+harness.registerAction('combo_load_and_start_wash', {
+  label: 'Combo 1: Load 2 Garments + Dose Detergent -> START Wash', tier: 'combo',
+  entities: ['washer_door', 'garment_01', 'garment_02', 'washer_dispenser', 'detergent_bottle', 'washer_controls'],
+  physicsLaw: 'Full multi-region causal chain -> fills drum, foams suds, dissolves stains continuously, spins 900 RPM, drains & auto-unlocks!',
+  precondition: (s) => (s.washer_status === 'idle' || s.washer_status === 'done') && s.detergent_doses_bottle > 0
+    ? { ok: true }
+    : { ok: false, reason: s.detergent_doses_bottle <= 0 ? 'Out of detergent doses!' : 'Cycle already in progress.' },
+  execute: (s) => {
+    s.garment_01_loc = 'drum'; s.garment_02_loc = 'drum';
+    harness.setEntitySupport('garment_01', null); harness.setEntitySupport('garment_02', null);
+    s.detergent_cap_open = false;
+    s.detergent_doses_bottle -= 1;
+    s.detergent_doses_drawer = 0;
+    s.door_open = false; doorSpring.setTarget(0.0);
+    s.drawer_open = false; drawerSpring.setTarget(0.0);
+    s.washer_status = 'washing';
+    s.door_locked = true;
+    s.cycle_progress_pct = 0;
+    washTimer = 0;
+    drumFluid.addSolute(1.0);
+    return { note: 'Combo 1 Active: Both garments loaded, 1 dose consumed, door LOCKED — continuous fill->agitate->spin->drain->unlock running!' };
+  }
+});
+
+harness.registerAction('combo_unload_clean_to_basket', {
+  label: 'Combo 2: Open Unlocked Door -> Unload Clean Clothes to Basket', tier: 'combo',
+  entities: ['washer_door', 'garment_01', 'garment_02', 'basket'],
+  physicsLaw: 'Strictly requires unlocked door & garments in drum -> swings porthole open & transfers clean clothes to basket!',
+  precondition: (s) => {
+    if (s.door_locked) return { ok: false, reason: 'Blocked: Door is still LOCKED until wash & drain finish!' };
+    if (s.garment_01_loc !== 'drum' && s.garment_02_loc !== 'drum') return { ok: false, reason: 'No garments inside drum to unload.' };
+    return { ok: true };
+  },
+  execute: (s) => {
+    s.door_open = true; doorSpring.setTarget(-1.85);
+    basketXSpring.setTarget(0.58);
+    s.garment_01_loc = 'basket'; s.garment_02_loc = 'basket';
+    return { note: 'Combo 2 Complete: Porthole opened, both sparkling-clean garments unloaded into floor basket!' };
+  }
+});
+
+harness.setResetHandler(() => {
+  if (typeof vrRig !== 'undefined') vrRig.resetAllMovables();
+  doorSpring.reset(0); drawerSpring.reset(0); dialSpring.reset(0);
+  basketXSpring.reset(0.76); bottleXSpring.reset(0.19);
+  drumFluid.reset(); drumRot.reset(); washTimer = 0; pourAnimT = 0;
+  harness.setEntitySupport('garment_01', 'storage_shelf');
+  harness.setEntitySupport('garment_02', 'storage_shelf');
+  g1.group.position.copy(g1ShelfPos); g1.group.rotation.set(0, 0, 0);
+  g2.group.position.copy(g2ShelfPos); g2.group.rotation.set(0, 0, 0);
+});
+
+const vrRig = new UniversalVRRig({
+  harness, scene, camera, renderer, controls,
+  vrStartPos: [0.0, 0.0, 1.48], // Standing right in front of the laundry room at real 1:1 floor scale!
+  movableIds: ['garment_01', 'garment_02', 'detergent_bottle', 'basket'],
+  surfaces: [
+    { id: 'washer_body', y: 0.86, minX: -0.32, maxX: 0.32, minZ: -0.56, maxZ: 0.06, restitution: 0.14, friction: 0.55 },
+    { id: 'storage_shelf', y: 0.788, minX: -1.28, maxX: -0.48, minZ: -0.56, maxZ: -0.12, restitution: 0.12, friction: 0.65 },
+    { id: 'tile_floor', y: 0.0, minX: -2.2, maxX: 2.2, minZ: -1.8, maxZ: 2.2, restitution: 0.18, friction: 0.68 }
+  ],
+  onInteractEntity: (id) => {
+    if (id === 'washer_door') harness.performAction('door_open_close');
+    else if (id === 'washer_dispenser') harness.performAction('dispenser_slide');
+    else if (id === 'washer_controls') harness.performAction('controls_start_wash');
+    else if (id === 'garment_01') harness.performAction(harness.state.garment_01_loc === 'drum' ? 'garment1_unload_basket' : 'garment1_load_drum');
+    else if (id === 'garment_02') harness.performAction(harness.state.garment_02_loc === 'drum' ? 'garment2_unload_basket' : 'garment2_load_drum');
+    else if (id === 'detergent_bottle') harness.performAction(harness.state.detergent_cap_open ? 'detergent_pour_dose' : 'detergent_toggle_cap');
+    else if (id === 'basket') harness.performAction('basket_slide_closer');
+  },
+  onGrabRelease: (id, pos) => {
+    const st = harness.state;
+    // Physical VR drop-zone: drop garment near open washer porthole -> loads into drum!
+    if (id === 'garment_01' || id === 'garment_02') {
+      const distDrum = pos.distanceTo(new THREE.Vector3(0.0, 0.43, 0.08));
+      const distBasket = pos.distanceTo(new THREE.Vector3(basketGroup.position.x, 0.25, basketGroup.position.z));
+      if (distDrum < 0.38 && st.door_open && !st.door_locked) {
+        harness.performAction(id === 'garment_01' ? 'garment1_load_drum' : 'garment2_load_drum');
+        return true;
+      }
+      if (distBasket < 0.38) {
+        harness.setState(id === 'garment_01' ? { garment_01_loc: 'basket' } : { garment_02_loc: 'basket' });
+        return true;
+      }
+    }
+    // Physical VR drop-zone: hold detergent bottle over open dispenser drawer -> pours 1 dose!
+    if (id === 'detergent_bottle' && pos.distanceTo(new THREE.Vector3(-0.20, 0.85, 0.16)) < 0.34) {
+      if (!st.detergent_cap_open) harness.performAction('detergent_toggle_cap');
+      if (!st.drawer_open) harness.performAction('dispenser_slide');
+      harness.performAction('detergent_pour_dose');
+      return false;
+    }
+    return false;
+  }
+});
+
+harness.mountHUD({
+  hints: 'Try: Click "START Wash Cycle" before loading clothes/detergent, OR click "Door: Open" while washing — strict interlock blocks!'
+});
+
+// Direct 3D Raycast Clicks
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([doorHingePivot, dispenserGroup, controlsGroup, g1.group, g2.group, bottleGroup, basketGroup], true);
+  if (!hits.length) return;
+  let obj = hits[0].object;
+  while (obj && !obj.userData.entityId) obj = obj.parent;
+  const id = obj?.userData?.entityId;
+  if (id === 'washer_door') harness.performAction('door_open_close');
+  else if (id === 'washer_dispenser') harness.performAction('dispenser_slide');
+  else if (id === 'washer_controls') harness.performAction('controls_start_wash');
+  else if (id === 'garment_01') harness.performAction(harness.state.garment_01_loc === 'drum' ? 'garment1_unload_basket' : 'garment1_load_drum');
+  else if (id === 'garment_02') harness.performAction(harness.state.garment_02_loc === 'drum' ? 'garment2_unload_basket' : 'garment2_load_drum');
+  else if (id === 'detergent_bottle') harness.performAction(harness.state.detergent_cap_open ? 'detergent_pour_dose' : 'detergent_toggle_cap');
+  else if (id === 'basket') harness.performAction('basket_slide_closer');
+});
+
+// ============================================================================
+// 8. LIGHTING RIG
+// ============================================================================
+scene.add(new THREE.HemisphereLight('#f8fbff', '#9c988e', 0.65));
+const mainLight = new THREE.DirectionalLight('#fffdf5', 1.55);
+mainLight.position.set(1.2, 2.8, 2.2);
+mainLight.castShadow = true; mainLight.shadow.mapSize.set(1024, 1024); mainLight.shadow.bias = -0.0005;
+scene.add(mainLight);
+const fillLight = new THREE.PointLight('#e6f2ff', 0.9, 5.0);
+fillLight.position.set(-1.5, 1.8, 1.2); scene.add(fillLight);
+
+// ============================================================================
+// 9. SUB-LOOP 2P: CONTINUOUS WASH CYCLE, DRUM ROTATION, FLUID & GARMENT ODE
+// ============================================================================
+const clock = new THREE.Clock();
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.04);
+  const t = clock.elapsedTime;
+  const st = harness.state;
+
+  // 1. Articulated Mechanical Springs (yield movable props to 6-DoF VR grab!)
+  doorHingePivot.rotation.y = doorSpring.step(dt);
+  dispenserGroup.position.z = 0.055 + drawerSpring.step(dt);
+  drawerPool.visible = st.detergent_doses_drawer > 0;
+  dialKnob.rotation.z = dialSpring.step(dt);
+  if (!vrRig.isEntityManuallyMoved('basket')) {
+    basketGroup.position.x = basketXSpring.step(dt);
+    basketGroup.rotation.z = basketRockSpring.step(dt) * 0.06;
+  }
+
+  // Detergent Cap & Pouring Animation (dynamically detach support while lifted!)
+  bottleCap.position.y += ((st.detergent_cap_open ? 0.258 : 0.214) - bottleCap.position.y) * Math.min(1, dt * 10);
+  if (!vrRig.isEntityManuallyMoved('detergent_bottle')) {
+    if (pourAnimT > 0.001) {
+      harness.setEntitySupport('detergent_bottle', null);
+      pourAnimT = Math.max(0, pourAnimT - dt * 1.35);
+      const arc = Math.sin(pourAnimT * Math.PI);
+      bottleGroup.position.set(THREE.MathUtils.lerp(bottleXSpring.value, -0.04, arc), 0.86 + arc * 0.14, THREE.MathUtils.lerp(-0.26, 0.14, arc));
+      bottleGroup.rotation.z = arc * 1.15;
+    } else {
+      bottleGroup.position.set(bottleXSpring.step(dt), 0.86, -0.26);
+      bottleGroup.rotation.z = 0;
+      harness.setEntitySupport('detergent_bottle', 'washer_body');
+    }
+  }
+
+  // 2. Continuous Multi-Phase Washing Machine Cycle ODE (Fill -> Tumble/Clean -> High-RPM Spin -> Drain -> Unlock!)
+  let inflow = 0, drainOpen = true, targetRpm = 0;
+  const modeTemp = st.program_mode === 'heavy_60c' ? 60 : (st.program_mode === 'quick_30c' ? 30 : 40);
+  const modeSpin = st.program_mode === 'heavy_60c' ? 1200 : (st.program_mode === 'quick_30c' ? 600 : 900);
+
+  if (st.washer_status === 'washing' || st.washer_status === 'spinning') {
+    washTimer += dt;
+    const p = Math.min(1.0, washTimer / CYCLE_DURATION_S);
+    st.cycle_progress_pct = Number((p * 100).toFixed(1));
+    if (p < 0.22) {
+      inflow = 1.0; drainOpen = false; targetRpm = 45; // Filling & soaking
+    } else if (p < 0.65) {
+      inflow = 0.0; drainOpen = false; targetRpm = Math.sin(t * 2.2) > 0 ? 58 : -58; // Bidirectional tumble wash
+    } else if (p < 0.92) {
+      st.washer_status = 'spinning';
+      inflow = 0.0; drainOpen = true; targetRpm = modeSpin; // Drain + High-RPM centrifugal spin!
+    } else {
+      inflow = 0.0; drainOpen = true; targetRpm = 0; // Decelerate to safe stop
+    }
+    if (p >= 1.0 && Math.abs(drumRot.rpm) < 10 && drumFluid.level < 0.008) {
+      harness.setState({ washer_status: 'done', door_locked: false, cycle_progress_pct: 100 });
+    }
+  } else if (st.washer_status === 'paused') {
+    inflow = 0; drainOpen = false; targetRpm = 0;
+  }
+
+  drumRot.setTargetRpm(targetRpm);
+  const rotOut = drumRot.step(dt);
+  st.drum_rpm = Number(Math.abs(rotOut.rpm).toFixed(1));
+  drumPivot.rotation.z = rotOut.angleRad;
+
+  const fluidOut = drumFluid.step(dt, {
+    inflowNorm: inflow, inletTempC: modeTemp, drainOpen,
+    agitation: Math.min(1.0, Math.abs(rotOut.rpm) / 60)
+  });
+  st.drum_water_level_m = Number(fluidOut.level.toFixed(4));
+  st.drum_suds_level = Number(fluidOut.foam.toFixed(3));
+
+  drumWaterMesh.visible = fluidOut.level > 0.004;
+  drumWaterMesh.scale.y = Math.max(0.1, fluidOut.level / 0.14);
+
+  const activeSuds = Math.floor(fluidOut.foam * sudsBubbles.length);
+  for (let i = 0; i < sudsBubbles.length; i++) {
+    const b = sudsBubbles[i];
+    if (i < activeSuds && (fluidOut.level > 0.005 || Math.abs(rotOut.rpm) > 10)) {
+      b.mesh.visible = true;
+      b.ang += dt * (1.2 + Math.min(8, Math.abs(rotOut.rpm) * 0.02));
+      b.mesh.position.set(Math.cos(b.ang) * b.rad, 0.36 + Math.sin(b.ang) * b.rad * 0.65, b.z);
+      b.mesh.scale.setScalar(b.sc);
+    } else b.mesh.visible = false;
+  }
+
+  // Stain dissolution ODE while tumbling in soapy water!
+  if ((st.washer_status === 'washing' || st.washer_status === 'spinning') && fluidOut.foam > 0.05) {
+    const cleanRate = (0.45 + 0.55 * fluidOut.foam) * (modeTemp / 35) * dt * 0.55;
+    if (st.garment_01_loc === 'drum') st.garment_01_stain = Math.max(0, Number((st.garment_01_stain - cleanRate).toFixed(3)));
+    if (st.garment_02_loc === 'drum') st.garment_02_stain = Math.max(0, Number((st.garment_02_stain - cleanRate).toFixed(3)));
+  }
+  g1.stainMat.opacity = st.garment_01_stain * 0.92;
+  g2.stainMat.opacity = st.garment_02_stain * 0.92;
+
+  // 3. Cross-Region Continuous Garment Placement (Shelf <-> Tumbling Inside Drum <-> Floor Basket)
+  function updateGarmentPose(gObj, loc, shelfPos, idx) {
+    if (loc === 'shelf') {
+      gObj.group.position.lerp(shelfPos, Math.min(1, dt * 8));
+      gObj.group.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 8));
+    } else if (loc === 'drum') {
+      const ang = rotOut.angleRad + idx * Math.PI;
+      const r = Math.min(0.10, 0.045 + Math.abs(rotOut.rpm) * 0.0005);
+      // Positioned cleanly inside open porthole drum cavity (z = -0.04..0.01) so visibly tumbling through glass!
+      const target = new THREE.Vector3(Math.cos(ang) * r, 0.41 + Math.sin(ang) * r, -0.04 + idx * 0.045);
+      gObj.group.position.lerp(target, Math.min(1, dt * 10));
+      gObj.group.rotation.z = ang;
+      gObj.group.scale.lerp(new THREE.Vector3(0.64, 0.88, 0.64), Math.min(1, dt * 8));
+    } else if (loc === 'basket') {
+      // Stacked visibly peeking near top rim of woven basket so clean stain-free clothes are clearly seen!
+      const target = new THREE.Vector3(basketGroup.position.x + (idx === 0 ? -0.03 : 0.03), 0.23 + idx * 0.065, basketGroup.position.z);
+      gObj.group.position.lerp(target, Math.min(1, dt * 8));
+      gObj.group.rotation.z *= 0.85;
+      gObj.group.scale.lerp(new THREE.Vector3(0.88, 0.96, 0.88), Math.min(1, dt * 8));
+    }
+  }
+  if (!vrRig.isEntityManuallyMoved('garment_01')) updateGarmentPose(g1, st.garment_01_loc, g1ShelfPos, 0);
+  if (!vrRig.isEntityManuallyMoved('garment_02')) updateGarmentPose(g2, st.garment_02_loc, g2ShelfPos, 1);
+
+  vrRig.update(dt);
+  updateLedScreen(st);
+  if (!renderer.xr.isPresenting) controls.update();
+  renderer.render(scene, camera);
+  harness.tickFrame(dt, {
+    status: st.washer_status,
+    locked: st.door_locked,
+    rpm: st.drum_rpm,
+    water_m: st.drum_water_level_m,
+    suds: st.drum_suds_level,
+    stain1: st.garment_01_stain,
+    pct: st.cycle_progress_pct
+  });
+}
+renderer.setAnimationLoop(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

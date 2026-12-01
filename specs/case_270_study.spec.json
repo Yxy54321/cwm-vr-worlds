@@ -1,0 +1,88 @@
+{
+  "scene_id": "case_270_study",
+  "title": "WBench Case 270 · Cozy Study Room",
+  "domain": "indoor_study_thermal_optical_draft",
+  "html_path": "scenes/case_270_study.html",
+  "reference_image": "wbench_samples/images/case_270.jpg",
+  "ibl_preset": "warm_night",
+  "entities": [
+    {
+      "id": "desk", "label": "Varnished Walnut Desk", "category": "surface", "interactable": false,
+      "supported_by": null, "shape": "box", "size_m": [1.80, 0.056, 0.88], "position_three": [0.0, -0.028, 0.04],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "varnished_walnut", "mass_kg": 46.0, "friction": 0.48, "restitution": 0.1 }
+    },
+    {
+      "id": "window", "label": "Operable Night Window Sash", "category": "architecture", "interactable": true,
+      "supported_by": null, "shape": "box", "size_m": [1.08, 0.58, 0.04], "position_three": [0.0, 0.44, -0.57],
+      "joint": { "type": "slide", "axis_three": [0, 1, 0], "range": [0.0, 0.38], "damping": 4.0 },
+      "physics": { "material": "wood_and_glass", "mass_kg": 6.5, "friction": 0.45, "restitution": 0.1 }
+    },
+    {
+      "id": "desk_lamp", "label": "Turned Brass Desk Lamp", "category": "prop", "interactable": true,
+      "supported_by": "desk", "shape": "cylinder", "size_m": [0.165, 0.42, 0.165], "position_three": [-0.50, 0.211, -0.16],
+      "joint": { "type": "free" },
+      "physics": { "material": "turned_brass", "mass_kg": 2.3, "friction": 0.55, "restitution": 0.1 }
+    },
+    {
+      "id": "book_stack", "label": "Antique Hardcover Books", "category": "prop", "interactable": true,
+      "supported_by": "desk", "shape": "box", "size_m": [0.245, 0.132, 0.175], "position_three": [-0.56, 0.067, 0.16],
+      "joint": { "type": "free" },
+      "physics": { "material": "leather_and_paper", "mass_kg": 3.6, "friction": 0.65, "restitution": 0.08 }
+    },
+    {
+      "id": "laptop", "label": "Unibody Aluminum Laptop", "category": "prop", "interactable": true,
+      "supported_by": "desk", "shape": "box", "size_m": [0.352, 0.016, 0.238], "position_three": [-0.02, 0.009, 0.03],
+      "joint": { "type": "free" },
+      "physics": { "material": "anodized_aluminum", "mass_kg": 1.58, "friction": 0.60, "restitution": 0.1 }
+    },
+    {
+      "id": "candle", "label": "Melted White Pillar Candle", "category": "prop", "interactable": true,
+      "supported_by": "desk", "shape": "cylinder", "size_m": [0.09, 0.155, 0.09], "position_three": [0.37, 0.0785, 0.02],
+      "joint": { "type": "free" },
+      "physics": { "material": "paraffin_wax", "mass_kg": 0.44, "friction": 0.52, "restitution": 0.08 }
+    },
+    {
+      "id": "matchbox", "label": "Vintage Safety Matchbox", "category": "prop", "interactable": true,
+      "supported_by": "desk", "shape": "box", "size_m": [0.086, 0.022, 0.056], "position_three": [0.32, 0.012, 0.22],
+      "joint": { "type": "slide", "axis_three": [1, 0, 0], "range": [0.0, 0.045], "damping": 1.5 },
+      "physics": { "material": "cardboard_phosphorus", "mass_kg": 0.04, "friction": 0.72, "restitution": 0.1 }
+    }
+  ],
+  "edges": [
+    { "entity_a": "window", "entity_b": "candle", "label": "Aerodynamic Draft Bending & Blow-Out", "physics_law": "theta = atan(v_wind/v_buoy); snuffs > 1.82 m/s" },
+    { "entity_a": "matchbox", "entity_b": "candle", "label": "Thermal Ignition Transfer", "physics_law": "dT_wick/dt = k*(650-T); ignites >= 240C" },
+    { "entity_a": "desk_lamp", "entity_b": "laptop", "label": "Shared AC Electrical Bus", "physics_law": "lamp_lit = grid && plug && switch; battery ODE" },
+    { "entity_a": "window", "entity_b": "desk", "label": "Optical Aperture & Mullion Shadows", "physics_law": "I_moon = I_0 * curtains * cloud_transmittance" },
+    { "entity_a": "desk_lamp", "entity_b": "book_stack", "label": "Directed Task Illumination", "physics_law": "E_book = I_lamp * cos(theta) / r^2" }
+  ],
+  "actions": [
+    { "id": "lamp_pull_chain", "tier": "node", "entities": ["desk_lamp"], "physics_law": "Pendulum chain + AC circuit switch" },
+    { "id": "lamp_tilt_shade", "tier": "edge", "entities": ["desk_lamp", "book_stack"], "physics_law": "Spring gimbal tilt redirects beam" },
+    { "id": "lamp_toggle_plug", "tier": "node", "entities": ["desk_lamp"], "physics_law": "Wall circuit continuity break/make" },
+    { "id": "laptop_toggle_lid", "tier": "node", "entities": ["laptop"], "physics_law": "Hinge spring + Hall sleep sensor" },
+    { "id": "laptop_cycle_brightness", "tier": "node", "entities": ["laptop"], "physics_law": "LCD emissive flux & discharge rate" },
+    { "id": "laptop_toggle_sleep", "tier": "node", "entities": ["laptop"], "physics_law": "Display power gating" },
+    { "id": "book_open_cover", "tier": "node", "entities": ["book_stack"], "physics_law": "Spring hinge rotates front cover 118 deg" },
+    { "id": "book_slide_top", "tier": "node", "entities": ["book_stack"], "physics_law": "Dry friction translation on stack" },
+    { "id": "book_fan_pages", "tier": "edge", "entities": ["book_stack", "candle"], "physics_law": "Localized air pulse perturbs flame" },
+    { "id": "matchbox_slide_tray", "tier": "node", "entities": ["matchbox"], "physics_law": "Sliding tray precondition >= 0.25" },
+    { "id": "matchbox_strike_match", "tier": "node", "entities": ["matchbox"], "physics_law": "Friction sparks + 18s combustion shortening" },
+    { "id": "matchbox_shake_out", "tier": "node", "entities": ["matchbox"], "physics_law": "Shear flow snuffs match + smoke" },
+    { "id": "candle_ignite", "tier": "edge", "entities": ["candle", "matchbox"], "physics_law": "Continuous thermal wick ODE -> 240C ignition" },
+    { "id": "candle_blow_out", "tier": "node", "entities": ["candle"], "physics_law": "Exhalation snuffs flame + cooling smoke" },
+    { "id": "candle_slide", "tier": "node", "entities": ["candle"], "physics_law": "Shifts real-time shadow caster position" },
+    { "id": "window_toggle_sash", "tier": "edge", "entities": ["window", "candle"], "physics_law": "Slides sash -> continuous indoor draft v_wind" },
+    { "id": "window_toggle_curtains", "tier": "edge", "entities": ["window", "desk_lamp"], "physics_law": "Aperture modulation of moonlight" },
+    { "id": "window_part_clouds", "tier": "node", "entities": ["window"], "physics_law": "Cloud drift modulates directional moon shadows" },
+    { "id": "window_wind_gust", "tier": "edge", "entities": ["window", "candle"], "physics_law": "Gust > 1.82 m/s physically snuffs flame" },
+    { "id": "combo_blackout_to_candle", "tier": "combo", "entities": ["desk_lamp", "laptop", "window", "matchbox", "candle"], "physics_law": "Grid outage + moonlight + match -> 240C candle ignition" },
+    { "id": "combo_window_draft_snuff", "tier": "combo", "entities": ["window", "candle", "book_stack"], "physics_law": "Open sash + gust snuffs flame & advects smoke" },
+    { "id": "combo_restore_reading_mode", "tier": "combo", "entities": ["desk_lamp", "book_stack", "laptop"], "physics_law": "Restore AC + open hardcover + tilt shade" }
+  ],
+  "mujoco_probes": [
+    { "name": "window_sash_slide_open", "entity_id": "window", "probe_type": "joint_actuate", "control_value": 0.34, "duration_during_s": 0.9, "duration_post_s": 0.6 },
+    { "name": "matchbox_tray_open", "entity_id": "matchbox", "probe_type": "joint_actuate", "control_value": 0.036, "duration_during_s": 0.6, "duration_post_s": 0.5 },
+    { "name": "candle_slide_on_desk", "entity_id": "candle", "probe_type": "impulse_push", "impulse_three": [-0.35, 0.0, 0.0], "duration_during_s": 0.5, "duration_post_s": 0.8 }
+  ]
+}

@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WBench Case 230 — Photorealistic Kitchen Sink (CWM-Harness v2)</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #d8d6cf; width: 100%; height: 100%; }
+  canvas { display: block; }
+  #crosshair-tip {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(14, 17, 24, 0.78); color: #e8edf5; padding: 6px 14px; border-radius: 999px;
+    font: 11.5px -apple-system, BlinkMacSystemFont, sans-serif; border: 1px solid rgba(255,255,255,0.14);
+    pointer-events: none; transition: opacity 0.2s;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="crosshair-tip">Click Faucet, Rocker Switch, Drain, Strainer, Soap Pumps, or Plant directly · Drag to orbit · Press H to hide HUD</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
+import { UniversalVRRig } from '../harness/vr_rig.js';
+
+// ============================================================================
+// 1. RENDERER, SCENE, HIGH-CONTRAST REAL KITCHEN IBL (LOOP 1 PHOTOREALISM)
+// ============================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#dbd9d2');
+
+// High-Contrast Kitchen IBL: Dark architectural shadows + crisp bright LED strip & window highlights
+// This contrast is what makes brushed stainless steel look genuinely metallic instead of flat gray!
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#3b4048');
+
+  // Ceiling + bright overhead kitchen LED panel
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: '#9ea5ad' }));
+  ceil.position.set(0, 4.2, 0); ceil.rotation.x = Math.PI / 2; envScene.add(ceil);
+  const ledStrip = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.4), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  ledStrip.position.set(0, 4.1, -0.6); ledStrip.rotation.x = Math.PI / 2; envScene.add(ledStrip);
+  // Warm under-cabinet bounce strip
+  const underCab = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 0.7), new THREE.MeshBasicMaterial({ color: '#fff2dc' }));
+  underCab.position.set(0, 2.2, -4.4); envScene.add(underCab);
+  // Bright daylight side window on left, dark cabinet silhouette behind viewer for crisp dark reflections!
+  const winL = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2), new THREE.MeshBasicMaterial({ color: '#eef6ff' }));
+  winL.position.set(-5.2, 1.8, 0.4); winL.rotation.y = Math.PI / 2; envScene.add(winL);
+  const darkBack = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), new THREE.MeshBasicMaterial({ color: '#1b1f26' }));
+  darkBack.position.set(0, 1.2, 5.2); darkBack.rotation.y = Math.PI; envScene.add(darkBack);
+  const sideCabR = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshBasicMaterial({ color: '#2b2f35' }));
+  sideCabR.position.set(5.2, 1.2, 0); sideCabR.rotation.y = -Math.PI / 2; envScene.add(sideCabR);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: '#25282e' }));
+  floor.position.set(0, -3.5, 0); floor.rotation.x = -Math.PI / 2; envScene.add(floor);
+
+  scene.environment = pmrem.fromScene(envScene, 0.032).texture;
+  pmrem.dispose();
+}
+
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.02, 20);
+camera.position.set(0.03, 0.56, 0.60);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(-0.01, -0.02, -0.04);
+controls.minDistance = 0.24;
+controls.maxDistance = 1.8;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.update();
+
+// ============================================================================
+// 2. HARNESS SDK & CONTINUOUS PHYSICAL STATE
+// ============================================================================
+const harness = new WorldHarnessSDK({
+  title: 'Case 230 · Modern Kitchen Sink (v3)',
+  description: 'Loop 1 sculpted PBR stainless steel & organic props + Loop 2 3-tier interaction graph + Sub-Loop 2P continuous fluid/thermal/spring physics.',
+  scene, camera, renderer, controls,
+  initialState: {
+    faucet_flow_target: 0.0,     // 0 .. 1
+    faucet_flow_actual: 0.0,     // continuous spring-damped lever response
+    water_temp_target_c: 22.0,   // 14 (Cold) .. 62 (Hot)
+    basin_water_temp_c: 22.0,    // continuous thermal mixing ODE
+    spray_mode: 'stream',        // 'stream' | 'spray'
+    spout_angle_deg: 0.0,        // 0 (drain) | -18 (center) | -38 (strainer)
+    sprayer_pulled: false,
+    sprayer_aim: 'basin',        // 'basin' | 'plant'
+    drain_open: true,
+    drain_basket_in: true,
+    drain_clog_factor: 0.12,     // 0 (clear) .. 0.65 (clogged)
+    water_level_m: 0.0,          // Torricelli ODE [0 .. 0.145 m]
+    strainer_x_m: -0.175,        // slides continuously along sink rails
+    strainer_tilted: false,
+    plate_in_strainer: false,
+    plate_grease: 1.0,           // 1.0 (dirty) -> 0.0 (sparkling clean)
+    soap_concentration: 0.0,     // 0 .. 1 surfactant mass in basin
+    foam_volume: 0.0,            // 0 .. 1 agitated buoyant foam
+    dish_soap_fill: 0.88,        // remaining liquid fraction in yellow jug
+    hand_soap_locked: false,     // twist-lock precondition!
+    soil_moisture: 0.28          // 0.2 (dry) .. 1.0 (saturated dark soil)
+  }
+});
+
+harness.registerCameraPreset('pov', { position: [0.03, 0.56, 0.60], target: [-0.01, -0.02, -0.04], fov: 46 });
+harness.registerCameraPreset('hero_34', { position: [0.54, 0.44, 0.54], target: [-0.02, 0.02, -0.06], fov: 44 });
+harness.registerCameraPreset('closeup_faucet', { position: [0.22, 0.26, 0.28], target: [0.01, 0.14, -0.10], fov: 38 });
+harness.registerCameraPreset('closeup_bottles', { position: [-0.08, 0.22, 0.10], target: [-0.26, 0.08, -0.29], fov: 40 });
+harness.registerCameraPreset('closeup_plant', { position: [0.16, 0.24, 0.04], target: [0.39, 0.10, -0.29], fov: 40 });
+harness.registerCameraPreset('top_down', { position: [0.0, 0.86, 0.12], target: [0.0, -0.04, -0.03], fov: 46 });
+
+// ============================================================================
+// 3. COUPLED PBR MATERIALS & REALISTIC GRAPHIC LABELS
+// ============================================================================
+const quartzSet = ProceduralTextures.speckledStoneSet({ base: '#edece6' });
+quartzSet.map.repeat.set(3.2, 2.2);
+quartzSet.roughnessMap.repeat.set(3.2, 2.2);
+const counterMat = new THREE.MeshPhysicalMaterial({
+  map: quartzSet.map, roughnessMap: quartzSet.roughnessMap, bumpMap: quartzSet.bumpMap, bumpScale: 0.0012,
+  roughness: 0.34, metalness: 0.02, clearcoat: 0.28, clearcoatRoughness: 0.24
+});
+
+const sinkSteelSet = ProceduralTextures.brushedSteelSet({ base: '#b5bcc4', dark: '#6d7580', waterSpots: true });
+sinkSteelSet.map.repeat.set(2.4, 2.4);
+sinkSteelSet.roughnessMap.repeat.set(2.4, 2.4);
+const sinkSteelMat = new THREE.MeshStandardMaterial({
+  map: sinkSteelSet.map, roughnessMap: sinkSteelSet.roughnessMap, bumpMap: sinkSteelSet.bumpMap, bumpScale: 0.0022,
+  roughness: 0.85, metalness: 0.90, envMapIntensity: 1.15
+});
+
+const faucetSteelSet = ProceduralTextures.brushedSteelSet({ base: '#cdd3da', dark: '#808892', waterSpots: false });
+faucetSteelSet.map.repeat.set(3.0, 1.5);
+faucetSteelSet.roughnessMap.repeat.set(3.0, 1.5);
+const faucetSteelMat = new THREE.MeshStandardMaterial({
+  map: faucetSteelSet.map, roughnessMap: faucetSteelSet.roughnessMap, bumpMap: faucetSteelSet.bumpMap, bumpScale: 0.0014,
+  roughness: 0.62, metalness: 0.95, envMapIntensity: 1.25
+});
+
+const darkRubberMat = new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: 0.64, metalness: 0.06 });
+
+// Inner basin floor texture with baked corner ambient occlusion & radial brush polish
+function makeBasinFloorTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#aeb6bf';
+  ctx.fillRect(0, 0, 512, 512);
+  // Subtle linear brushed grain + wet patina
+  for (let i = 0; i < 2400; i++) {
+    ctx.fillStyle = i % 2 ? '#c7cfd8' : '#7a838e';
+    ctx.globalAlpha = 0.06 + Math.random() * 0.08;
+    ctx.fillRect(0, Math.random() * 512, 512, 0.8 + Math.random());
+  }
+  // Baked soft Ambient Occlusion along all 4 perimeter walls (kills flat CG seam look!)
+  ctx.globalAlpha = 1.0;
+  const gradT = ctx.createLinearGradient(0, 0, 0, 88);
+  gradT.addColorStop(0, 'rgba(18,22,28,0.52)'); gradT.addColorStop(1, 'rgba(18,22,28,0)');
+  ctx.fillStyle = gradT; ctx.fillRect(0, 0, 512, 88);
+  const gradB = ctx.createLinearGradient(0, 512, 0, 424);
+  gradB.addColorStop(0, 'rgba(18,22,28,0.45)'); gradB.addColorStop(1, 'rgba(18,22,28,0)');
+  ctx.fillStyle = gradB; ctx.fillRect(0, 424, 512, 88);
+  const gradL = ctx.createLinearGradient(0, 0, 88, 0);
+  gradL.addColorStop(0, 'rgba(18,22,28,0.48)'); gradL.addColorStop(1, 'rgba(18,22,28,0)');
+  ctx.fillStyle = gradL; ctx.fillRect(0, 0, 88, 512);
+  const gradR = ctx.createLinearGradient(512, 0, 424, 0);
+  gradR.addColorStop(0, 'rgba(18,22,28,0.48)'); gradR.addColorStop(1, 'rgba(18,22,28,0)');
+  ctx.fillStyle = gradR; ctx.fillRect(424, 0, 88, 512);
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeWireMeshTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  for (let i = 0; i <= 128; i += 6) {
+    ctx.strokeStyle = 'rgba(205, 212, 220, 0.88)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+    ctx.strokeStyle = 'rgba(130, 138, 148, 0.85)';
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(9, 6);
+  return t;
+}
+
+function makeDishSoapLabelTex() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f5d423';
+  ctx.fillRect(0, 0, 512, 512);
+  // Subtle rounded inner white/yellow graphic sticker card
+  ctx.fillStyle = '#fce555';
+  ctx.beginPath(); ctx.roundRect(42, 70, 428, 372, 28); ctx.fill();
+  ctx.strokeStyle = '#d93829'; ctx.lineWidth = 8; ctx.stroke();
+  // Emblem circle
+  ctx.fillStyle = '#1d4ed8';
+  ctx.beginPath(); ctx.arc(256, 178, 58, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(256, 178, 42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1e3a8a';
+  ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('白猫', 256, 190);
+  // Title & lemon badge
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = 'bold 32px sans-serif';
+  ctx.fillText('柠檬红茶洗洁精', 256, 280);
+  // Lemon citrus art
+  ctx.fillStyle = '#eab308';
+  ctx.beginPath(); ctx.ellipse(362, 360, 46, 34, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath(); ctx.ellipse(362, 360, 32, 22, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#15803d';
+  ctx.font = 'bold 22px sans-serif';
+  ctx.fillText('温和去油 · 食品用', 196, 366);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeHandSoapLabelTex() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f2f4f7';
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = '#183668';
+  ctx.beginPath(); ctx.roundRect(96, 86, 320, 270, 48); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(256, 185, 62, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#183668';
+  ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('GUARD', 256, 196);
+  ctx.fillStyle = '#dbeafe';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText('抑菌洗手液', 256, 306);
+  ctx.fillStyle = '#475569';
+  ctx.font = '20px sans-serif';
+  ctx.fillText('500 mL · GENTLE', 256, 405);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeHotStickerTex() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+  ctx.font = 'bold 46px sans-serif'; ctx.fillText('热', 64, 68);
+  ctx.font = 'bold 22px sans-serif'; ctx.fillText('HOT', 64, 100);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeRoundedRectShape(w, h, r) {
+  const s = new THREE.Shape();
+  const x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+// ============================================================================
+// 4. QUARTZ COUNTERTOP, BACKSPLASH & SCULPTED FILLETED STAINLESS SINK
+// ============================================================================
+const counterGroup = new THREE.Group();
+// Build quartz countertop with rounded cutout using ExtrudeGeometry + hole!
+const counterOuter = makeRoundedRectShape(1.55, 0.92, 0.01);
+const cutoutHole = new THREE.Path();
+const cw = 0.59, cd = 0.36, cr = 0.024, czOff = 0.018;
+cutoutHole.moveTo(-cw / 2 + cr, -cd / 2 + czOff);
+cutoutHole.lineTo(cw / 2 - cr, -cd / 2 + czOff);
+cutoutHole.quadraticCurveTo(cw / 2, -cd / 2 + czOff, cw / 2, -cd / 2 + cr + czOff);
+cutoutHole.lineTo(cw / 2, cd / 2 - cr + czOff);
+cutoutHole.quadraticCurveTo(cw / 2, cd / 2 + czOff, cw / 2 - cr, cd / 2 + czOff);
+cutoutHole.lineTo(-cw / 2 + cr, cd / 2 + czOff);
+cutoutHole.quadraticCurveTo(-cw / 2, cd / 2 + czOff, -cw / 2, cd / 2 - cr + czOff);
+cutoutHole.lineTo(-cw / 2, -cd / 2 + cr + czOff);
+cutoutHole.quadraticCurveTo(-cw / 2, -cd / 2 + czOff, -cw / 2 + cr, -cd / 2 + czOff);
+counterOuter.holes.push(cutoutHole);
+
+const counterGeo = new THREE.ExtrudeGeometry(counterOuter, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 3 });
+counterGeo.rotateX(Math.PI / 2);
+const counterSlab = new THREE.Mesh(counterGeo, counterMat);
+counterSlab.position.set(0, -0.004, 0.0); // Top surface sits cleanly at y = 0.0
+counterSlab.receiveShadow = true;
+counterGroup.add(counterSlab);
+
+// Raised quartz backsplash strip + tiled wall + "热 HOT" sticker
+const splashStrip = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.058, 0.022), counterMat);
+splashStrip.position.set(0, 0.029, -0.425); splashStrip.receiveShadow = true; counterGroup.add(splashStrip);
+const backWall = new THREE.Mesh(
+  new THREE.BoxGeometry(1.70, 0.90, 0.04),
+  new THREE.MeshStandardMaterial({ color: '#ebeae4', roughness: 0.72 })
+);
+backWall.position.set(0, 0.42, -0.455); backWall.receiveShadow = true; counterGroup.add(backWall);
+
+// Subtle seam AO shadow where backsplash meets countertop
+const seamShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.55, 0.06),
+  new THREE.MeshBasicMaterial({
+    map: ProceduralTextures.radialGlow('rgba(0,0,0,0.22)', 'rgba(0,0,0,0.08)'),
+    transparent: true, depthWrite: false
+  })
+);
+seamShadow.rotation.x = -Math.PI / 2;
+seamShadow.position.set(0, 0.0008, -0.405);
+seamShadow.userData.nonPhysical = true;
+counterGroup.add(seamShadow);
+
+// Red circular "热 HOT" sticker matching case_230.jpg!
+const hotSticker = new THREE.Mesh(
+  new THREE.CircleGeometry(0.019, 24),
+  new THREE.MeshStandardMaterial({ map: makeHotStickerTex(), transparent: true, roughness: 0.25 })
+);
+hotSticker.position.set(-0.088, 0.032, -0.413);
+counterGroup.add(hotSticker);
+scene.add(counterGroup);
+
+harness.registerEntity('countertop', {
+  object3D: counterSlab, category: 'surface', label: 'White Speckled Quartz Countertop',
+  physics: { material: 'engineered_quartz', mass_kg: 82, friction: 0.36, roughness: 0.28 }
+});
+
+// Sculpted Brushed Stainless Steel Sink with Beveled Outer Flange & Rounded Inner Corners
+const sinkGroup = new THREE.Group();
+const basinW = 0.585, basinD = 0.355, basinH = 0.195;
+
+// Outer beveled stainless flange deck (ExtrudeGeometry with smooth inner basin hole)
+const flangeShape = makeRoundedRectShape(0.685, 0.465, 0.016);
+const basinHole = new THREE.Path();
+const hw = basinW / 2, hd = basinD / 2, hr = 0.028, hz = 0.018;
+basinHole.moveTo(-hw + hr, -hd + hz);
+basinHole.lineTo(hw - hr, -hd + hz);
+basinHole.quadraticCurveTo(hw, -hd + hz, hw, -hd + hr + hz);
+basinHole.lineTo(hw, hd - hr + hz);
+basinHole.quadraticCurveTo(hw, hd + hz, hw - hr, hd + hz);
+basinHole.lineTo(-hw + hr, hd + hz);
+basinHole.quadraticCurveTo(-hw, hd + hz, -hw, hd - hr + hz);
+basinHole.lineTo(-hw, -hd + hr + hz);
+basinHole.quadraticCurveTo(-hw, -hd + hz, -hw + hr, -hd + hz);
+flangeShape.holes.push(basinHole);
+
+const flangeGeo = new THREE.ExtrudeGeometry(flangeShape, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3 });
+flangeGeo.rotateX(Math.PI / 2);
+const flangeMesh = new THREE.Mesh(flangeGeo, sinkSteelMat);
+flangeMesh.position.set(0, 0.005, 0.0);
+flangeMesh.receiveShadow = true;
+sinkGroup.add(flangeMesh);
+
+// Two machined stainless knockout caps on sink deck (left & right back, exact detail from case_230.jpg!)
+for (const cx of [-0.215, 0.215]) {
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.006, 24), faucetSteelMat);
+  cap.position.set(cx, 0.009, -0.195);
+  cap.castShadow = true;
+  sinkGroup.add(cap);
+}
+
+// Inner basin floor (with baked wall-seam Ambient Occlusion!) & 4 walls + 4 smooth rounded corner fillets!
+const basinFloorMat = new THREE.MeshStandardMaterial({
+  map: makeBasinFloorTex(), roughnessMap: sinkSteelSet.roughnessMap, bumpMap: sinkSteelSet.bumpMap, bumpScale: 0.002,
+  roughness: 0.80, metalness: 0.88, envMapIntensity: 1.1
+});
+const bFloor = new THREE.Mesh(new THREE.BoxGeometry(basinW, 0.008, basinD), basinFloorMat);
+bFloor.position.set(0, -basinH, 0.018); bFloor.receiveShadow = true; sinkGroup.add(bFloor);
+
+const bBack = new THREE.Mesh(new THREE.BoxGeometry(basinW - 0.04, basinH, 0.008), sinkSteelMat);
+bBack.position.set(0, -basinH / 2, -hd + 0.018); bBack.receiveShadow = true; sinkGroup.add(bBack);
+const bFront = new THREE.Mesh(new THREE.BoxGeometry(basinW - 0.04, basinH, 0.008), sinkSteelMat);
+bFront.position.set(0, -basinH / 2, hd + 0.018); bFront.receiveShadow = true; sinkGroup.add(bFront);
+const bLeft = new THREE.Mesh(new THREE.BoxGeometry(0.008, basinH, basinD - 0.04), sinkSteelMat);
+bLeft.position.set(-hw, -basinH / 2, 0.018); bLeft.receiveShadow = true; sinkGroup.add(bLeft);
+const bRight = new THREE.Mesh(new THREE.BoxGeometry(0.008, basinH, basinD - 0.04), sinkSteelMat);
+bRight.position.set(hw, -basinH / 2, 0.018); bRight.receiveShadow = true; sinkGroup.add(bRight);
+
+// 4 smooth vertical rounded inner corner fillets (eliminates harsh 90-deg CG corners!)
+const filletR = 0.026;
+const filletCorners = [
+  { x: -hw + filletR, z: -hd + 0.018 + filletR, startA: Math.PI },
+  { x:  hw - filletR, z: -hd + 0.018 + filletR, startA: Math.PI * 0.5 },
+  { x:  hw - filletR, z:  hd + 0.018 - filletR, startA: 0 },
+  { x: -hw + filletR, z:  hd + 0.018 - filletR, startA: Math.PI * 1.5 }
+];
+for (const fc of filletCorners) {
+  const fGeo = new THREE.CylinderGeometry(filletR, filletR, basinH, 12, 1, true, fc.startA, Math.PI / 2);
+  const fMesh = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({
+    map: sinkSteelSet.map, roughnessMap: sinkSteelSet.roughnessMap, roughness: 0.82, metalness: 0.90, side: THREE.BackSide
+  }));
+  fMesh.position.set(fc.x, -basinH / 2, fc.z);
+  sinkGroup.add(fMesh);
+}
+
+// Overflow vents on back wall
+for (let i = -2; i <= 2; i++) {
+  const slot = new THREE.Mesh(new THREE.CapsuleGeometry(0.0014, 0.011, 4, 8), darkRubberMat);
+  slot.position.set(0.045 + i * 0.0068, -0.045, -hd + 0.023);
+  sinkGroup.add(slot);
+}
+
+// Sculpted Recessed Multi-Ring Stainless Steel Drain & Removable Perforated Basket
+const drainGroup = new THREE.Group();
+drainGroup.position.set(0.01, -basinH + 0.004, 0.045);
+// Lathe beveled flange ring
+const drainPts = [
+  new THREE.Vector2(0.036, -0.014),
+  new THREE.Vector2(0.040, -0.004),
+  new THREE.Vector2(0.049, 0.002),
+  new THREE.Vector2(0.056, 0.0025),
+  new THREE.Vector2(0.057, 0.0)
+];
+const drainCollar = new THREE.Mesh(new THREE.LatheGeometry(drainPts, 36), faucetSteelMat);
+drainGroup.add(drainCollar);
+const drainWell = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.038, 0.032, 0.026, 28),
+  new THREE.MeshStandardMaterial({ color: '#14171b', roughness: 0.45, metalness: 0.65 })
+);
+drainWell.position.y = -0.012;
+drainGroup.add(drainWell);
+
+// Removable perforated stainless strainer cup + lift pin
+const drainBasketGroup = new THREE.Group();
+const cupMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.012, 28), faucetSteelMat);
+cupMesh.position.y = 0.001;
+drainBasketGroup.add(cupMesh);
+const liftPin = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.014, 12), faucetSteelMat);
+liftPin.position.y = 0.010;
+drainBasketGroup.add(liftPin);
+// Crisp drilled holes
+for (let ring = 0; ring < 2; ring++) {
+  const rad = ring === 0 ? 0.013 : 0.024;
+  const cnt = ring === 0 ? 6 : 12;
+  for (let a = 0; a < cnt; a++) {
+    const ang = (a / cnt) * Math.PI * 2;
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.0024, 10), darkRubberMat);
+    hole.rotation.x = -Math.PI / 2;
+    hole.position.set(Math.cos(ang) * rad, 0.0074, Math.sin(ang) * rad);
+    drainBasketGroup.add(hole);
+  }
+}
+drainGroup.add(drainBasketGroup);
+sinkGroup.add(drainGroup);
+scene.add(sinkGroup);
+
+harness.registerEntity('sink_drain', {
+  object3D: drainGroup, category: 'architecture', label: 'Recessed Drain & Basket', interactable: true,
+  physics: { material: 'stainless_steel_304', orifice_area_cm2: 14.5, discharge_coeff: 0.62 }
+});
+
+// ============================================================================
+// 5. WOVEN STAINLESS MESH STRAINER BASKET + CERAMIC GREASY PLATE
+// ============================================================================
+const strainerGroup = new THREE.Group();
+strainerGroup.position.set(-0.175, 0.008, 0.022);
+
+// Closed rounded-rectangle tubular polished steel rim (TubeGeometry!)
+const rRimPts = [];
+const rw = 0.095, rd = 0.145, rr = 0.032;
+for (let i = 0; i <= 32; i++) {
+  const ang = (i / 32) * Math.PI * 2;
+  const cx = Math.sign(Math.cos(ang)) * (rw - rr) + Math.cos(ang) * rr;
+  const cz = Math.sign(Math.sin(ang)) * (rd - rr) + Math.sin(ang) * rr;
+  rRimPts.push(new THREE.Vector3(cx, 0.0, cz));
+}
+const basketRimCurve = new THREE.CatmullRomCurve3(rRimPts, true);
+const basketRim = new THREE.Mesh(new THREE.TubeGeometry(basketRimCurve, 64, 0.0042, 12, true), faucetSteelMat);
+basketRim.castShadow = true;
+strainerGroup.add(basketRim);
+
+// Translucent woven stainless wire mesh walls (tapered rounded loft)
+const meshMat = new THREE.MeshStandardMaterial({
+  map: makeWireMeshTex(), color: '#cfd6de', transparent: true, opacity: 0.86,
+  roughness: 0.34, metalness: 0.84, side: THREE.DoubleSide
+});
+// Smooth tapered open cylinder reshaped into rounded-rectangle wire basket!
+const basketGeo = new THREE.CylinderGeometry(1, 0.80, 0.115, 36, 4, true);
+const bPosAttr = basketGeo.attributes.position;
+for (let i = 0; i < bPosAttr.count; i++) {
+  const x = bPosAttr.getX(i), y = bPosAttr.getY(i), z = bPosAttr.getZ(i);
+  const ang = Math.atan2(z, x);
+  const rScale = Math.hypot(x, z);
+  const sx = Math.sign(Math.cos(ang)) * Math.pow(Math.abs(Math.cos(ang)), 0.55) * rw * rScale;
+  const sz = Math.sign(Math.sin(ang)) * Math.pow(Math.abs(Math.sin(ang)), 0.55) * rd * rScale;
+  bPosAttr.setXYZ(i, sx, y - 0.058, sz);
+}
+basketGeo.computeVertexNormals();
+const basketWalls = new THREE.Mesh(basketGeo, meshMat);
+strainerGroup.add(basketWalls);
+
+const basketBottomShape = makeRoundedRectShape(rw * 1.56, rd * 1.56, 0.025);
+const basketBottomGeo = new THREE.ShapeGeometry(basketBottomShape);
+basketBottomGeo.rotateX(-Math.PI / 2);
+const basketBottom = new THREE.Mesh(basketBottomGeo, meshMat);
+basketBottom.position.y = -0.115;
+strainerGroup.add(basketBottom);
+
+// Extendable dual stainless guide rails + curved black rubber grip handle
+for (const rx of [-0.104, 0.104]) {
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.45, 14), faucetSteelMat);
+  rail.rotation.x = Math.PI / 2;
+  rail.position.set(rx, 0.003, 0.012);
+  rail.castShadow = true;
+  strainerGroup.add(rail);
+}
+const gripCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-0.104, 0.003, -0.205),
+  new THREE.Vector3(-0.095, 0.007, -0.218),
+  new THREE.Vector3(0.0, 0.007, -0.220),
+  new THREE.Vector3(0.095, 0.007, -0.218),
+  new THREE.Vector3(0.104, 0.003, -0.205)
+]);
+const blackGrip = new THREE.Mesh(new THREE.TubeGeometry(gripCurve, 24, 0.0072, 12, false), darkRubberMat);
+blackGrip.castShadow = true;
+strainerGroup.add(blackGrip);
+
+// Glazed Ceramic Dish Plate (inside strainer when placed; yellow grease film dissolves physically!)
+const plateGroup = new THREE.Group();
+plateGroup.position.set(0, -0.075, 0);
+plateGroup.rotation.set(0.32, 0.15, 0.25);
+plateGroup.visible = false;
+const plateProfile = [
+  new THREE.Vector2(0.0, 0.0),
+  new THREE.Vector2(0.052, 0.001),
+  new THREE.Vector2(0.072, 0.011),
+  new THREE.Vector2(0.078, 0.014),
+  new THREE.Vector2(0.076, 0.016),
+  new THREE.Vector2(0.050, 0.005),
+  new THREE.Vector2(0.0, 0.004)
+];
+const ceramicMat = new THREE.MeshPhysicalMaterial({ color: '#f7f7f4', roughness: 0.14, clearcoat: 0.85, clearcoatRoughness: 0.08 });
+const plateMesh = new THREE.Mesh(new THREE.LatheGeometry(plateProfile, 32), ceramicMat);
+plateMesh.castShadow = true;
+plateGroup.add(plateMesh);
+const greaseMat = new THREE.MeshStandardMaterial({
+  map: ProceduralTextures.radialGlow('rgba(225,135,28,0.85)', 'rgba(215,155,40,0.45)'),
+  transparent: true, opacity: 0.9, roughness: 0.12, depthWrite: false
+});
+const greaseFilm = new THREE.Mesh(new THREE.CircleGeometry(0.056, 24), greaseMat);
+greaseFilm.rotation.x = -Math.PI / 2;
+greaseFilm.position.y = 0.0055;
+greaseFilm.userData.nonPhysical = true;
+plateGroup.add(greaseFilm);
+strainerGroup.add(plateGroup);
+scene.add(strainerGroup);
+
+harness.registerEntity('strainer_basket', {
+  object3D: strainerGroup, category: 'prop', label: 'Woven Mesh Strainer Basket', interactable: true,
+  allowOverlapWith: ['faucet', 'sink_drain'],
+  physics: { material: 'woven_stainless_304', mass_kg: 0.54, rail_friction: 0.28, permeable: true }
+});
+
+// ============================================================================
+// 6. SCULPTED PULL-DOWN GOOSENECK FAUCET + BRAIDED FLEXIBLE HOSE
+// ============================================================================
+const faucetRoot = new THREE.Group();
+faucetRoot.position.set(-0.015, 0.008, -0.195);
+
+// Machined escutcheon base (LatheGeometry) + contact shadow
+const baseProfile = [
+  new THREE.Vector2(0.028, 0.0), new THREE.Vector2(0.027, 0.006),
+  new THREE.Vector2(0.021, 0.012), new THREE.Vector2(0.019, 0.082), new THREE.Vector2(0.017, 0.085)
+];
+const faucetBase = new THREE.Mesh(new THREE.LatheGeometry(baseProfile, 32), faucetSteelMat);
+faucetBase.castShadow = true;
+faucetRoot.add(faucetBase);
+const faucetAO = ProceduralTextures.makeContactShadow({ radiusX: 0.042, radiusZ: 0.042, opacity: 0.38 });
+faucetAO.position.set(0, 0.001, 0);
+faucetRoot.add(faucetAO);
+
+// Swivel Gooseneck Assembly
+const faucetSwivel = new THREE.Group();
+faucetRoot.add(faucetSwivel);
+
+const gooseneckCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0.075, 0),
+  new THREE.Vector3(0, 0.255, 0.002),
+  new THREE.Vector3(0.010, 0.355, 0.055),
+  new THREE.Vector3(0.028, 0.365, 0.135),
+  new THREE.Vector3(0.036, 0.285, 0.195),
+  new THREE.Vector3(0.036, 0.232, 0.205)
+]);
+const gooseneckMesh = new THREE.Mesh(new THREE.TubeGeometry(gooseneckCurve, 52, 0.0138, 22, false), faucetSteelMat);
+gooseneckMesh.castShadow = true;
+faucetSwivel.add(gooseneckMesh);
+
+// Dynamic Braided Flexible Pull-Down Hose (only visible when wand extends from dock!)
+const hoseMat = new THREE.MeshStandardMaterial({ color: '#7a8088', roughness: 0.55, metalness: 0.65 });
+let hoseMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(0.036, 0.232, 0.205), new THREE.Vector3(0.036, 0.228, 0.205)), 12, 0.007, 10, false), hoseMat);
+hoseMesh.visible = false;
+faucetSwivel.add(hoseMesh);
+
+// Sculpted Tapered Pull-Down Sprayer Wand (LatheGeometry!)
+const sprayerGroup = new THREE.Group();
+const wandDockPos = new THREE.Vector3(0.036, 0.185, 0.205);
+sprayerGroup.position.copy(wandDockPos);
+const wandProfile = [
+  new THREE.Vector2(0.024, -0.046),
+  new THREE.Vector2(0.0275, -0.042),
+  new THREE.Vector2(0.025, -0.010),
+  new THREE.Vector2(0.0195, 0.038),
+  new THREE.Vector2(0.0165, 0.046),
+  new THREE.Vector2(0.014, 0.047)
+];
+const wandBody = new THREE.Mesh(new THREE.LatheGeometry(wandProfile, 32), faucetSteelMat);
+wandBody.castShadow = true;
+sprayerGroup.add(wandBody);
+
+// Recessed black rocker switch + indicator dots
+const rockerRecess = new THREE.Mesh(new THREE.CapsuleGeometry(0.0072, 0.025, 8, 16), darkRubberMat);
+rockerRecess.position.set(0, -0.005, 0.021);
+rockerRecess.rotation.x = -0.11;
+rockerRecess.userData.part = 'spray_switch';
+sprayerGroup.add(rockerRecess);
+const aerator = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.005, 24), darkRubberMat);
+aerator.position.y = -0.047;
+sprayerGroup.add(aerator);
+faucetSwivel.add(sprayerGroup);
+
+// Articulated Single-Lever Handle with Hot/Cold Indicator Ring
+const leverPivot = new THREE.Group();
+leverPivot.position.set(-0.022, 0.056, 0.010);
+const leverHub = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.028, 24), faucetSteelMat);
+leverHub.rotation.z = Math.PI / 2;
+leverPivot.add(leverHub);
+const tempRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.0148, 0.0014, 8, 24),
+  new THREE.MeshBasicMaterial({ color: '#3b82f6' })
+);
+tempRing.rotation.y = Math.PI / 2;
+tempRing.position.x = -0.012;
+leverPivot.add(tempRing);
+const leverStem = new THREE.Mesh(new THREE.CylinderGeometry(0.0044, 0.0062, 0.076, 18), faucetSteelMat);
+leverStem.position.set(-0.018, 0.036, 0.007);
+leverStem.rotation.z = 0.24;
+leverStem.castShadow = true;
+leverStem.userData.part = 'faucet_handle';
+leverPivot.add(leverStem);
+faucetRoot.add(leverPivot);
+scene.add(faucetRoot);
+
+harness.registerEntity('faucet', {
+  object3D: faucetRoot, category: 'prop', label: 'Pull-Down Gooseneck Faucet', interactable: true,
+  allowOverlapWith: ['strainer_basket', 'sink_drain'],
+  physics: { material: 'brushed_stainless_304', mass_kg: 3.1, max_flow_lpm: 8.8, spring_k: 45, roughness: 0.18, metalness: 0.95 }
+});
+
+// ============================================================================
+// 7. SCULPTED ORGANIC COUNTERTOP PROPS (ZERO RAW BOXES! + CONTACT AO!)
+// ============================================================================
+
+// --- 7A. Sculpted Yellow Dish Soap Jug with Molded Handle Cutout ---
+const dishSoapGroup = new THREE.Group();
+dishSoapGroup.position.set(-0.325, 0.0, -0.295);
+dishSoapGroup.rotation.y = 0.22;
+
+const jugOuter = new THREE.Shape();
+jugOuter.moveTo(-0.048, 0.0);
+jugOuter.lineTo(0.048, 0.0);
+jugOuter.quadraticCurveTo(0.062, 0.0, 0.062, 0.018);
+jugOuter.lineTo(0.060, 0.132);
+jugOuter.quadraticCurveTo(0.058, 0.158, 0.036, 0.165);
+jugOuter.lineTo(-0.046, 0.164);
+jugOuter.quadraticCurveTo(-0.064, 0.162, -0.064, 0.136);
+jugOuter.lineTo(-0.060, 0.018);
+jugOuter.quadraticCurveTo(-0.058, 0.0, -0.048, 0.0);
+// Hollow molded ergonomic handle hole in upper-left corner!
+const handleHole = new THREE.Path();
+handleHole.moveTo(-0.046, 0.114);
+handleHole.lineTo(-0.016, 0.114);
+handleHole.quadraticCurveTo(-0.010, 0.114, -0.010, 0.122);
+handleHole.lineTo(-0.010, 0.142);
+handleHole.quadraticCurveTo(-0.010, 0.148, -0.018, 0.148);
+handleHole.lineTo(-0.046, 0.148);
+handleHole.quadraticCurveTo(-0.052, 0.148, -0.052, 0.140);
+handleHole.lineTo(-0.052, 0.122);
+handleHole.quadraticCurveTo(-0.052, 0.114, -0.046, 0.114);
+jugOuter.holes.push(handleHole);
+
+const jugGeo = new THREE.ExtrudeGeometry(jugOuter, {
+  depth: 0.054, curveSegments: 32, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.012, bevelSegments: 10
+});
+jugGeo.translate(0, 0.012, -0.027);
+const hdpeYellowMat = new THREE.MeshPhysicalMaterial({
+  color: '#f5d423', roughness: 0.28, metalness: 0.0, clearcoat: 0.45, clearcoatRoughness: 0.22
+});
+const jugMesh = new THREE.Mesh(jugGeo, hdpeYellowMat);
+jugMesh.castShadow = true; jugMesh.receiveShadow = true;
+dishSoapGroup.add(jugMesh);
+
+// Glossy curved front label decal sitting cleanly on jug front face
+const dishLabel = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.102, 0.098),
+  new THREE.MeshPhysicalMaterial({ map: makeDishSoapLabelTex(), roughness: 0.22, clearcoat: 0.45 })
+);
+dishLabel.position.set(0.002, 0.064, 0.043);
+dishSoapGroup.add(dishLabel);
+
+// Ribbed orange pump collar & sculpted angled pump head
+const orangeMat = new THREE.MeshPhysicalMaterial({ color: '#e65a17', roughness: 0.30, clearcoat: 0.35 });
+const jugCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.024, 24), orangeMat);
+jugCollar.position.set(0.026, 0.185, 0);
+dishSoapGroup.add(jugCollar);
+
+const dishPumpHead = new THREE.Group();
+dishPumpHead.position.set(0.026, 0.208, 0);
+dishPumpHead.add(new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.022, 12), new THREE.MeshStandardMaterial({ color: '#f3f4f6', roughness: 0.25 })));
+const dpCap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.013, 0.014, 18), orangeMat);
+dpCap.position.y = 0.012; dishPumpHead.add(dpCap);
+const dpNozzleCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0.014, 0), new THREE.Vector3(0.022, 0.016, 0.008), new THREE.Vector3(0.038, 0.009, 0.014)
+]);
+dishPumpHead.add(new THREE.Mesh(new THREE.TubeGeometry(dpNozzleCurve, 12, 0.0046, 10, false), orangeMat));
+dishSoapGroup.add(dishPumpHead);
+
+const dishAO = ProceduralTextures.makeContactShadow({ radiusX: 0.095, radiusZ: 0.068, opacity: 0.36 });
+dishAO.position.set(0, 0.001, 0);
+dishSoapGroup.add(dishAO);
+scene.add(dishSoapGroup);
+
+harness.registerEntity('dish_soap', {
+  object3D: dishSoapGroup, category: 'prop', label: 'Yellow Dish Soap Jug', supportedBy: 'countertop', interactable: true,
+  physics: { material: 'hdpe_plastic', mass_kg: 1.2, viscosity_cp: 480, surfactant_strength: 1.0 }
+});
+
+// --- 7B. Sculpted White Hand Soap Dispenser (Beveled Rounded Bottle) ---
+const handSoapGroup = new THREE.Group();
+handSoapGroup.position.set(-0.178, 0.0, -0.305);
+handSoapGroup.rotation.y = 0.14;
+
+const hsShape = makeRoundedRectShape(0.062, 0.112, 0.018);
+const hsGeo = new THREE.ExtrudeGeometry(hsShape, {
+  depth: 0.032, curveSegments: 32, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.010, bevelSegments: 10
+});
+hsGeo.translate(0, 0.066, -0.016);
+const whiteBottleMat = new THREE.MeshPhysicalMaterial({
+  color: '#f4f6f9', roughness: 0.20, clearcoat: 0.65, clearcoatRoughness: 0.14
+});
+const hsBody = new THREE.Mesh(hsGeo, whiteBottleMat);
+hsBody.castShadow = true; hsBody.receiveShadow = true;
+handSoapGroup.add(hsBody);
+
+const hsLabel = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.056, 0.072),
+  new THREE.MeshPhysicalMaterial({ map: makeHandSoapLabelTex(), roughness: 0.22, clearcoat: 0.4 })
+);
+hsLabel.position.set(0, 0.064, 0.0298);
+handSoapGroup.add(hsLabel);
+
+const hsCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.0135, 0.018, 22), whiteBottleMat);
+hsCollar.position.y = 0.136;
+handSoapGroup.add(hsCollar);
+
+const handPumpHead = new THREE.Group();
+handPumpHead.position.set(0, 0.156, 0);
+handPumpHead.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.020, 12), whiteBottleMat));
+const hpCap = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.012, 18), whiteBottleMat);
+hpCap.position.y = 0.010; handPumpHead.add(hpCap);
+const hpSpoutCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0.011, 0), new THREE.Vector3(0.014, 0.012, 0.014), new THREE.Vector3(0.022, 0.006, 0.024)
+]);
+handPumpHead.add(new THREE.Mesh(new THREE.TubeGeometry(hpSpoutCurve, 12, 0.0038, 10, false), whiteBottleMat));
+handSoapGroup.add(handPumpHead);
+
+const hsAO = ProceduralTextures.makeContactShadow({ radiusX: 0.060, radiusZ: 0.048, opacity: 0.34 });
+hsAO.position.set(0, 0.001, 0);
+handSoapGroup.add(hsAO);
+scene.add(handSoapGroup);
+
+harness.registerEntity('hand_soap', {
+  object3D: handSoapGroup, category: 'prop', label: 'White Hand Soap Dispenser', supportedBy: 'countertop', interactable: true,
+  physics: { material: 'glossy_pp_plastic', mass_kg: 0.48, lockable_pump: true }
+});
+
+// --- 7C. Realistic Schefflera Umbrella Potted Plant (Sculpted Leaves + Branch Spring Physics!) ---
+const plantGroup = new THREE.Group();
+plantGroup.position.set(0.39, 0.0, -0.295);
+
+// Glazed tapered ceramic pot via LatheGeometry
+const potProfile = [
+  new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.044, 0.0),
+  new THREE.Vector2(0.056, 0.092), new THREE.Vector2(0.059, 0.097),
+  new THREE.Vector2(0.054, 0.100), new THREE.Vector2(0.050, 0.092), new THREE.Vector2(0.048, 0.082)
+];
+const potMat = new THREE.MeshPhysicalMaterial({ color: '#f2f1ec', roughness: 0.22, clearcoat: 0.72, clearcoatRoughness: 0.14 });
+const potMesh = new THREE.Mesh(new THREE.LatheGeometry(potProfile, 36), potMat);
+potMesh.castShadow = true; potMesh.receiveShadow = true;
+plantGroup.add(potMesh);
+
+// Damp potting soil with organic soil granules (color & gloss dynamically respond to soil_moisture!)
+const soilTex = ProceduralTextures.wetRockSet({ base: '#3d2a1b', dark: '#1a1109', light: '#5c4430', size: 256 });
+const soilMat = new THREE.MeshStandardMaterial({ map: soilTex.map, bumpMap: soilTex.bumpMap, bumpScale: 0.008, color: '#8f7259', roughness: 0.94, metalness: 0.0 });
+const soilMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.051, 0.048, 0.012, 24), soilMat);
+soilMesh.position.y = 0.086;
+plantGroup.add(soilMesh);
+for (let g = 0; g < 18; g++) {
+  const clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.004 + (g % 3) * 0.002, 0), soilMat);
+  const a = g * 2.4, r = 0.008 + (g % 5) * 0.008;
+  clump.position.set(Math.cos(a) * r, 0.092, Math.sin(a) * r);
+  plantGroup.add(clump);
+}
+
+// Sculpted organic glossy Schefflera leaflets (veined leaf texture + gentle outward droop — no black undersides!)
+function makeLeafTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#2e6b35'); g.addColorStop(0.55, '#215429'); g.addColorStop(1, '#194220');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 256);
+  ctx.strokeStyle = 'rgba(130, 195, 115, 0.45)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(64, 0); ctx.lineTo(64, 245); ctx.stroke();
+  ctx.lineWidth = 1.4;
+  for (let y = 30; y < 220; y += 26) {
+    ctx.beginPath(); ctx.moveTo(64, y); ctx.lineTo(18, y + 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(64, y); ctx.lineTo(110, y + 22); ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const leafShape = new THREE.Shape();
+leafShape.moveTo(0, 0);
+leafShape.bezierCurveTo(0.015, 0.014, 0.018, 0.042, 0, 0.060);
+leafShape.bezierCurveTo(-0.018, 0.042, -0.015, 0.014, 0, 0);
+const leafGeo = new THREE.ShapeGeometry(leafShape, 10);
+const lPos = leafGeo.attributes.position;
+for (let i = 0; i < lPos.count; i++) {
+  const lx = lPos.getX(i), ly = lPos.getY(i);
+  lPos.setZ(i, -Math.pow(ly * 12, 1.7) * 0.007 - Math.abs(lx) * 0.14);
+}
+leafGeo.computeVertexNormals();
+const leafMat = new THREE.MeshStandardMaterial({
+  map: makeLeafTex(), color: '#8fd196', emissive: '#122e16', emissiveIntensity: 0.35,
+  roughness: 0.36, metalness: 0.0, side: THREE.DoubleSide
+});
+const stemMat = new THREE.MeshStandardMaterial({ color: '#3d5a2b', roughness: 0.68 });
+
+const plantBranches = [];
+const branchSpecs = [
+  { top: [-0.035, 0.18, 0.025], leaflets: 6 },
+  { top: [0.028, 0.205, -0.018], leaflets: 7 },
+  { top: [-0.012, 0.225, -0.032], leaflets: 6 },
+  { top: [0.045, 0.165, 0.036], leaflets: 5 },
+  { top: [-0.052, 0.155, -0.015], leaflets: 5 }
+];
+for (const bs of branchSpecs) {
+  const bPivot = new THREE.Group();
+  bPivot.position.set(0, 0.088, 0);
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(bs.top[0] * 0.45, (bs.top[1] - 0.088) * 0.55, bs.top[2] * 0.45),
+    new THREE.Vector3(bs.top[0], bs.top[1] - 0.088, bs.top[2])
+  ]);
+  const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.0032, 8, false), stemMat);
+  stem.castShadow = true;
+  bPivot.add(stem);
+
+  // Radiating palmate umbrella of leaflets at stem tip!
+  const tipG = new THREE.Group();
+  tipG.position.set(bs.top[0], bs.top[1] - 0.088, bs.top[2]);
+  for (let l = 0; l < bs.leaflets; l++) {
+    const a = (l / bs.leaflets) * Math.PI * 2 + bs.top[0] * 10;
+    const lf = new THREE.Mesh(leafGeo, leafMat);
+    lf.rotation.set(-Math.PI * 0.36 + (l % 2) * 0.14, a, 0, 'YXZ');
+    lf.scale.setScalar(0.88 + (l % 3) * 0.14);
+    lf.castShadow = true;
+    tipG.add(lf);
+  }
+  bPivot.add(tipG);
+  plantGroup.add(bPivot);
+  plantBranches.push({ pivot: bPivot, angle: 0, vel: 0, phase: Math.random() * 6 });
+}
+const plantAO = ProceduralTextures.makeContactShadow({ radiusX: 0.068, radiusZ: 0.068, opacity: 0.38 });
+plantAO.position.set(0, 0.001, 0);
+plantGroup.add(plantAO);
+scene.add(plantGroup);
+
+harness.registerEntity('potted_plant', {
+  object3D: plantGroup, category: 'prop', label: 'Schefflera Potted Plant', supportedBy: 'countertop', interactable: true,
+  physics: { material: 'glazed_ceramic_and_foliage', mass_kg: 0.92, branch_stiffness: 38, soil_capacity_ml: 180 }
+});
+
+// ============================================================================
+// 8. CONTINUOUS FLUID, THERMAL STEAM, SOAP STREAM & FOAM SOLVER ASSETS
+// ============================================================================
+// Reflective rippled basin water surface
+const waterSurfaceMat = new THREE.MeshPhysicalMaterial({
+  color: '#d4edf9', transparent: true, opacity: 0.56, roughness: 0.06, metalness: 0.04,
+  ior: 1.333, clearcoat: 1.0
+});
+const waterSurface = new THREE.Mesh(new THREE.PlaneGeometry(basinW - 0.016, basinD - 0.016, 28, 18), waterSurfaceMat);
+waterSurface.rotation.x = -Math.PI / 2;
+waterSurface.position.set(0, -basinH + 0.006, 0.018);
+waterSurface.visible = false;
+scene.add(waterSurface);
+
+// Glossy laminar water column
+const streamMat = new THREE.MeshPhysicalMaterial({
+  color: '#e5f7ff', transparent: true, opacity: 0.76, roughness: 0.04, ior: 1.333, clearcoat: 1.0
+});
+const streamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0092, 0.32, 18, 14, true), streamMat);
+streamMesh.visible = false;
+scene.add(streamMesh);
+
+// Ballistic Droplets (splash + spray + strainer rain-through + soap blobs)
+const droplets = [];
+const dropGeo = new THREE.SphereGeometry(0.0032, 7, 7);
+const dropMat = new THREE.MeshPhysicalMaterial({ color: '#eaf8ff', transparent: true, opacity: 0.85, roughness: 0.05 });
+const soapBlobMat = new THREE.MeshPhysicalMaterial({ color: '#f8d82a', transparent: true, opacity: 0.92, roughness: 0.15 });
+for (let i = 0; i < 160; i++) {
+  const m = new THREE.Mesh(dropGeo, dropMat);
+  m.visible = false;
+  scene.add(m);
+  droplets.push({ mesh: m, active: false, vel: new THREE.Vector3(), age: 0, life: 0.6, kind: 'water' });
+}
+
+// Rising Thermal Steam Puffs (active when hot water T > 42°C!)
+const steamPuffs = [];
+const steamTex = ProceduralTextures.radialGlow('rgba(255,255,255,0.45)', 'rgba(235,245,255,0.18)');
+for (let i = 0; i < 28; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0.0, depthWrite: false }));
+  sp.visible = false;
+  sp.userData.nonPhysical = true;
+  scene.add(sp);
+  steamPuffs.push({ sprite: sp, active: false, age: 0, life: 2.0, vel: new THREE.Vector3() });
+}
+
+// Buoyant Agitated Soap Foam Clusters (spiral inward when drain opens!)
+const foamBubbles = [];
+const bubbleGeo = new THREE.SphereGeometry(0.011, 10, 8);
+const bubbleMat = new THREE.MeshPhysicalMaterial({ color: '#fafdff', transparent: true, opacity: 0.86, roughness: 0.18, clearcoat: 0.8 });
+for (let i = 0; i < 65; i++) {
+  const b = new THREE.Mesh(bubbleGeo, bubbleMat);
+  b.visible = false;
+  scene.add(b);
+  foamBubbles.push({
+    mesh: b, angle: Math.random() * Math.PI * 2,
+    radius: 0.025 + Math.random() * 0.20,
+    baseRadius: 0.025 + Math.random() * 0.20,
+    scale: 0.45 + Math.random() * 1.15
+  });
+}
+
+// ============================================================================
+// 9. LOOP 2: 3-TIER INTERACTION GRAPH (NODE >=3 / PAIRWISE EDGES / COMBOS)
+// ============================================================================
+
+// --- Step 2.2: Register Pairwise Interaction Graph Edges ---
+harness.registerEdge('faucet', 'sink_drain', {
+  label: 'Hydrostatic Continuity & Torricelli Drainage',
+  mechanism: 'Inflow Q_in(theta) vs Orifice outflow Q_out = C_d * A * sqrt(2gh)',
+  physicsLaw: 'dh/dt = (Q_in - Q_out(h)) / A_basin'
+});
+harness.registerEdge('faucet', 'strainer_basket', {
+  label: 'Mesh Stream Interception & Dual-Stage Rain-Through',
+  mechanism: 'Water hitting woven mesh splits into surface spray + secondary rain droplets & washes plate grease',
+  physicsLaw: 'dG/dt = -k_wash * Q_hit * (1 + 2.5*C_soap) * (T/30)'
+});
+harness.registerEdge('faucet', 'dish_soap', {
+  label: 'Surfactant Kinetic Agitation -> Buoyant Foam Nucleation',
+  mechanism: 'Water jet kinetic energy agitates surfactant concentration into foam clusters',
+  physicsLaw: 'dF/dt = k_foam * C_soap * E_jet * (1 + 0.015*T) - k_decay * F'
+});
+harness.registerEdge('faucet', 'potted_plant', {
+  label: 'Pull-Down Sprayer Hydro-Transfer & Leaf Momentum',
+  mechanism: 'Aimed sprayer transfers droplet momentum to branches and hydrates potting soil',
+  physicsLaw: 'dM_soil/dt = k_absorb * Q_spray; torque_branch = r x F_drop'
+});
+harness.registerEdge('sink_drain', 'dish_soap', {
+  label: 'Coriolis Vortex Foam Drawdown & Surfactant Flush',
+  mechanism: 'Open drain generates radial sink velocity pulling floating bubbles into drain',
+  physicsLaw: 'dr/dt = -v_vortex(Q_out)/r; dC_soap/dt = -(Q_out/V)*C_soap'
+});
+harness.registerEdge('strainer_basket', 'sink_drain', {
+  label: 'Basin Water Submersion of Strainer Bottom',
+  mechanism: 'When basin water level h > 0.08m, lower strainer & plate submerge in hot soapy bath',
+  physicsLaw: 'submerged = (y_water > y_basket_bottom)'
+});
+
+// --- Continuous Spring Physics Targets ---
+const dyn = {
+  flowVel: 0,
+  swivelActual: 0, swivelVel: 0,
+  strainerXActual: -0.175, strainerXVel: 0,
+  strainerTiltActual: 0, strainerTiltVel: 0,
+  wandPos: wandDockPos.clone(), wandVel: new THREE.Vector3(),
+  dishPumpY: 0, dishPumpVel: 0, dishPourTilt: 0,
+  handPumpY: 0, handPumpVel: 0,
+  dishJugXOffset: 0, dishJugRot: 0.22,
+  handBottleRot: 0.14, plantRot: 0
+};
+
+let dropCursor = 0, steamCursor = 0;
+function spawnDroplet(pos, vel, life, kind = 'water') {
+  const d = droplets[dropCursor % droplets.length];
+  dropCursor++;
+  d.active = true; d.age = 0; d.life = life; d.kind = kind;
+  d.mesh.material = kind === 'soap' ? soapBlobMat : dropMat;
+  d.mesh.scale.setScalar(kind === 'soap' ? 1.55 : 1.0);
+  d.mesh.visible = true;
+  d.mesh.position.copy(pos);
+  d.vel.copy(vel);
+}
+
+function excitePlantBranches(impulse = 4.2) {
+  for (const b of plantBranches) b.vel += (Math.random() > 0.5 ? 1 : -1) * impulse * (0.6 + Math.random() * 0.6);
+}
+
+// --- Step 2.1: NODE-LEVEL INTERACTIONS (>= 3 per EVERY interactable entity!) ---
+// [FAUCET: 5 interactions]
+harness.registerAction('faucet_flow_cycle', {
+  label: 'Faucet: Flow (Off/Half/Full)', tier: 'node', entities: ['faucet'],
+  physicsLaw: 'Spring-damped lever torque -> Q_in(theta) continuous inflow',
+  execute: (s) => {
+    s.faucet_flow_target = s.faucet_flow_target < 0.1 ? 0.55 : (s.faucet_flow_target < 0.8 ? 1.0 : 0.0);
+    return { note: `Faucet lever set to ${Math.round(s.faucet_flow_target * 100)}% flow.` };
+  }
+});
+harness.registerAction('faucet_temp_cycle', {
+  label: 'Faucet: Temp (Cold/Warm/Hot)', tier: 'node', entities: ['faucet'],
+  physicsLaw: 'Thermal mixing ODE dT/dt = (Q_in/V)(T_in - T) - k(T - T_room); steam when T > 42°C',
+  execute: (s) => {
+    s.water_temp_target_c = s.water_temp_target_c < 30 ? 40 : (s.water_temp_target_c < 50 ? 60 : 16);
+    return { note: `Water temperature set to ${s.water_temp_target_c}°C (${s.water_temp_target_c >= 55 ? 'HOT — steam rises!' : s.water_temp_target_c <= 20 ? 'COLD' : 'WARM'}).` };
+  }
+});
+harness.registerAction('faucet_spray_mode', {
+  label: 'Faucet: Stream / Spray Switch', tier: 'node', entities: ['faucet'],
+  physicsLaw: 'Nozzle manifold switch: laminar column vs high-velocity multi-jet ballistic cone',
+  execute: (s) => {
+    s.spray_mode = s.spray_mode === 'stream' ? 'spray' : 'stream';
+    return { note: `Sprayer rocker toggled to ${s.spray_mode.toUpperCase()} mode.` };
+  }
+});
+harness.registerAction('faucet_swivel', {
+  label: 'Faucet: Swivel Spout', tier: 'edge', entities: ['faucet', 'strainer_basket'],
+  physicsLaw: 'Rotational inertia swivel across right drain (0°), center (-18°), and left mesh strainer (-38°)',
+  execute: (s) => {
+    s.spout_angle_deg = s.spout_angle_deg === 0 ? -18 : (s.spout_angle_deg === -18 ? -38 : 0);
+    return { note: `Spout swiveled to ${s.spout_angle_deg}° (${s.spout_angle_deg === -38 ? 'aimed into mesh strainer' : s.spout_angle_deg === 0 ? 'centered over drain' : 'mid-basin'}).` };
+  }
+});
+harness.registerAction('faucet_pulldown', {
+  label: 'Faucet: Pull Down / Retract Wand', tier: 'node', entities: ['faucet'],
+  physicsLaw: 'Hooke spring-damper counterweight retraction F = -kx - c*v along braided hose',
+  execute: (s) => {
+    s.sprayer_pulled = !s.sprayer_pulled;
+    if (!s.sprayer_pulled) s.sprayer_aim = 'basin';
+    return { note: s.sprayer_pulled ? 'Sprayer wand pulled out on flexible braided hose.' : 'Counterweight spring smoothly retracted wand into dock.' };
+  }
+});
+
+// [SINK DRAIN: 3 interactions]
+harness.registerAction('drain_toggle_stopper', {
+  label: 'Drain: Plug / Open Stopper', tier: 'edge', entities: ['sink_drain', 'faucet'],
+  physicsLaw: 'Toggles Torricelli outflow Q_out = C_d*A*sqrt(2gh) between sealed (0) and open vortex',
+  execute: (s) => {
+    s.drain_open = !s.drain_open;
+    return { note: s.drain_open ? 'Drain stopper opened — Torricelli vortex drainage active.' : 'Drain stopper sealed — basin will retain & accumulate water.' };
+  }
+});
+harness.registerAction('drain_toggle_basket', {
+  label: 'Drain: Lift / Seat Strainer Cup', tier: 'node', entities: ['sink_drain'],
+  physicsLaw: 'Removing inner perforated cup increases effective orifice discharge area A_eff by 1.6x',
+  execute: (s) => {
+    s.drain_basket_in = !s.drain_basket_in;
+    return { note: s.drain_basket_in ? 'Perforated drain cup seated.' : 'Perforated drain cup lifted out (higher drain flow rate).' };
+  }
+});
+harness.registerAction('drain_clear_debris', {
+  label: 'Drain: Flush Residue / Unclog', tier: 'node', entities: ['sink_drain'],
+  physicsLaw: 'Reduces hydraulic resistance clog factor c_clog -> 0',
+  precondition: (s) => s.drain_clog_factor > 0.01 ? { ok: true } : { ok: false, reason: 'Drain is already completely clear.' },
+  execute: (s) => {
+    s.drain_clog_factor = 0.0;
+    return { note: 'Drain cleared — hydraulic flow resistance minimized.' };
+  }
+});
+
+// [STRAINER BASKET: 3 interactions]
+harness.registerAction('strainer_slide', {
+  label: 'Strainer: Slide on Rails', tier: 'node', entities: ['strainer_basket'],
+  physicsLaw: 'Friction-damped lateral sliding along brushed steel sink flange rails',
+  execute: (s) => {
+    s.strainer_x_m = s.strainer_x_m < -0.08 ? -0.02 : -0.175;
+    return { note: s.strainer_x_m > -0.08 ? 'Slid strainer basket to center directly beneath faucet.' : 'Slid strainer basket back to left basin resting position.' };
+  }
+});
+harness.registerAction('strainer_tilt_shake', {
+  label: 'Strainer: Lift & Shake Water', tier: 'node', entities: ['strainer_basket'],
+  physicsLaw: 'Under-damped rotational impulse sheds clinging droplets under gravity',
+  execute: (s) => {
+    s.strainer_tilted = !s.strainer_tilted;
+    dyn.strainerTiltVel += 4.5;
+    for (let i = 0; i < 16; i++) {
+      spawnDroplet(
+        new THREE.Vector3(dyn.strainerXActual + (Math.random() - 0.5) * 0.14, -0.09, 0.02 + (Math.random() - 0.5) * 0.16),
+        new THREE.Vector3((Math.random() - 0.5) * 0.25, -0.25, (Math.random() - 0.5) * 0.25),
+        0.45, 'water'
+      );
+    }
+    return { note: 'Shook mesh strainer basket — water droplets shed into sink basin.' };
+  }
+});
+harness.registerAction('strainer_toggle_plate', {
+  label: 'Strainer: Place / Remove Greasy Plate', tier: 'node', entities: ['strainer_basket'],
+  physicsLaw: 'Places glazed ceramic dish with lipid film G=1.0 subject to thermal-surfactant wash ODE',
+  execute: (s) => {
+    s.plate_in_strainer = !s.plate_in_strainer;
+    if (s.plate_in_strainer) s.plate_grease = 1.0;
+    plateGroup.visible = s.plate_in_strainer;
+    return { note: s.plate_in_strainer ? 'Placed greasy ceramic plate into mesh strainer basket.' : 'Removed ceramic plate from strainer.' };
+  }
+});
+
+// [DISH SOAP: 3 interactions]
+harness.registerAction('dish_soap_pump', {
+  label: 'Dish Soap: Pump Squirt', tier: 'edge', entities: ['dish_soap', 'faucet'],
+  physicsLaw: 'Spring piston dispenses ballistic viscous surfactant stream -> increases C_soap for foam nucleation',
+  precondition: (s) => s.dish_soap_fill > 0.02 ? { ok: true } : { ok: false, reason: 'Dish soap jug is empty!' },
+  execute: (s) => {
+    dyn.dishPumpVel = -0.35;
+    s.dish_soap_fill = Number(Math.max(0, s.dish_soap_fill - 0.03).toFixed(3));
+    s.soap_concentration = Number(Math.min(1.0, s.soap_concentration + 0.34).toFixed(3));
+    for (let i = 0; i < 9; i++) {
+      spawnDroplet(
+        new THREE.Vector3(-0.26, 0.21, -0.26),
+        new THREE.Vector3(0.55 + Math.random() * 0.18, 0.22 + Math.random() * 0.12, 0.72 + Math.random() * 0.22),
+        0.55, 'soap'
+      );
+    }
+    return { note: 'Pumped viscous lemon dish soap into sink — ready to foam under water agitation!' };
+  }
+});
+harness.registerAction('dish_soap_pour', {
+  label: 'Dish Soap: Tilt & Heavy Pour', tier: 'node', entities: ['dish_soap'],
+  physicsLaw: 'Tilting jug pours larger surfactant bolus & reduces remaining liquid mass',
+  precondition: (s) => s.dish_soap_fill > 0.08 ? { ok: true } : { ok: false, reason: 'Too little dish soap left to pour.' },
+  execute: (s) => {
+    dyn.dishPourTilt = 1.0;
+    s.dish_soap_fill = Number(Math.max(0, s.dish_soap_fill - 0.09).toFixed(3));
+    s.soap_concentration = Number(Math.min(1.0, s.soap_concentration + 0.55).toFixed(3));
+    return { note: 'Tilted yellow jug to pour a heavy dish-soak soap dose.' };
+  }
+});
+harness.registerAction('dish_soap_nudge', {
+  label: 'Dish Soap: Rotate / Slide Jug', tier: 'node', entities: ['dish_soap'],
+  physicsLaw: 'Coulomb friction damped translation/rotation on quartz surface',
+  execute: () => {
+    dyn.dishJugRot = dyn.dishJugRot > 0.35 ? 0.12 : 0.44;
+    return { note: 'Rotated yellow dish soap jug on quartz countertop.' };
+  }
+});
+
+// [HAND SOAP: 3 interactions]
+harness.registerAction('hand_soap_pump', {
+  label: 'Hand Soap: Pump Wash', tier: 'node', entities: ['hand_soap'],
+  physicsLaw: 'Precondition-locked spring piston dispenses gentle surfactant foam',
+  precondition: (s) => !s.hand_soap_locked ? { ok: true } : { ok: false, reason: 'Hand soap pump head is TWIST-LOCKED! Unlock first.' },
+  execute: (s) => {
+    dyn.handPumpVel = -0.32;
+    s.soap_concentration = Number(Math.min(1.0, s.soap_concentration + 0.20).toFixed(3));
+    for (let i = 0; i < 6; i++) {
+      spawnDroplet(
+        new THREE.Vector3(-0.15, 0.16, -0.26),
+        new THREE.Vector3(0.32 + Math.random() * 0.15, 0.15, 0.65 + Math.random() * 0.2),
+        0.5, 'water'
+      );
+    }
+    return { note: 'Dispensed hand soap pump dose into basin.' };
+  }
+});
+harness.registerAction('hand_soap_twist_lock', {
+  label: 'Hand Soap: Twist Lock / Unlock', tier: 'node', entities: ['hand_soap'],
+  physicsLaw: '90° bayonet collar rotation engages/releases mechanical pump travel stop',
+  execute: (s) => {
+    s.hand_soap_locked = !s.hand_soap_locked;
+    return { note: s.hand_soap_locked ? 'Hand soap pump twisted to LOCKED position.' : 'Hand soap pump unlocked.' };
+  }
+});
+harness.registerAction('hand_soap_rotate', {
+  label: 'Hand Soap: Turn Bottle', tier: 'node', entities: ['hand_soap'],
+  physicsLaw: 'Friction-damped rotation on countertop',
+  execute: () => {
+    dyn.handBottleRot = dyn.handBottleRot > 0.3 ? 0.08 : 0.42;
+    return { note: 'Adjusted white hand soap bottle orientation.' };
+  }
+});
+
+// [POTTED PLANT: 3 interactions]
+harness.registerAction('plant_brush_leaves', {
+  label: 'Plant: Brush Foliage', tier: 'node', entities: ['potted_plant'],
+  physicsLaw: 'Second-order angular spring-damper oscillation across all 5 compound stems',
+  execute: () => {
+    excitePlantBranches(5.5);
+    return { note: 'Brushed Schefflera leaves — stems oscillate with elastic damping.' };
+  }
+});
+harness.registerAction('plant_water_sprayer', {
+  label: 'Plant: Aim Pull-Down Sprayer & Water', tier: 'edge', entities: ['faucet', 'potted_plant'],
+  physicsLaw: 'Requires pulled-down sprayer; droplet momentum sways foliage & raises soil_moisture',
+  precondition: (s) => s.sprayer_pulled ? { ok: true } : { ok: false, reason: 'Pull down the faucet sprayer wand first to reach the potted plant!' },
+  execute: (s) => {
+    s.sprayer_aim = s.sprayer_aim === 'plant' ? 'basin' : 'plant';
+    if (s.sprayer_aim === 'plant' && s.faucet_flow_target < 0.3) s.faucet_flow_target = 0.45;
+    return { note: s.sprayer_aim === 'plant' ? 'Aimed pull-down sprayer onto potted plant — soil hydrating & leaves swaying!' : 'Returned pull-down sprayer over sink basin.' };
+  }
+});
+harness.registerAction('plant_rotate_pot', {
+  label: 'Plant: Turn Ceramic Pot', tier: 'node', entities: ['potted_plant'],
+  physicsLaw: 'Rotates glazed ceramic pot on quartz surface with mild foliage inertia lag',
+  execute: () => {
+    dyn.plantRot += Math.PI * 0.35;
+    excitePlantBranches(2.4);
+    return { note: 'Rotated ceramic plant pot toward kitchen light.' };
+  }
+});
+
+// --- Step 2.3: MULTI-OBJECT COMPOSITIONAL WORKFLOWS (>= 3 entities!) ---
+harness.registerAction('combo_hot_soapy_wash', {
+  label: 'Combo 1: Hot Soapy Dish-Wash Cycle', tier: 'combo',
+  entities: ['faucet', 'sink_drain', 'dish_soap', 'strainer_basket'],
+  physicsLaw: 'Coupled 4-entity ODE: seal drain + 60°C thermal mixing steam + surfactant foam nucleation + lipid dissolution',
+  execute: (s) => {
+    s.drain_open = false;
+    s.plate_in_strainer = true;
+    s.plate_grease = 1.0;
+    plateGroup.visible = true;
+    s.strainer_x_m = -0.05;
+    s.spout_angle_deg = -18;
+    s.water_temp_target_c = 60.0;
+    s.faucet_flow_target = 1.0;
+    s.spray_mode = 'stream';
+    s.sprayer_pulled = false;
+    s.sprayer_aim = 'basin';
+    dyn.dishPumpVel = -0.35;
+    s.soap_concentration = Number(Math.min(1.0, s.soap_concentration + 0.72).toFixed(3));
+    return { note: 'Combo 1 Active: Drain sealed, 60°C hot water + soap filling basin, steam & foam blooming, plate grease dissolving continuously!' };
+  }
+});
+
+harness.registerAction('combo_rinse_and_vortex_drain', {
+  label: 'Combo 2: Spray Rinse & Vortex Drain', tier: 'combo',
+  entities: ['faucet', 'sink_drain', 'strainer_basket', 'dish_soap'],
+  physicsLaw: 'Spray-cone rinse + Torricelli drainage dh/dt = -k*sqrt(h) + Coriolis radial foam drawdown',
+  execute: (s) => {
+    s.drain_open = true;
+    s.spray_mode = 'spray';
+    s.faucet_flow_target = 0.55;
+    s.spout_angle_deg = -22;
+    return { note: 'Combo 2 Active: Spray-rinsing plate while open drain draws water & foam into spiral vortex!' };
+  }
+});
+
+harness.registerAction('combo_water_plant_and_retract', {
+  label: 'Combo 3: Pull Sprayer -> Water Plant', tier: 'combo',
+  entities: ['faucet', 'potted_plant', 'sink_drain'],
+  physicsLaw: 'Braided hose extension -> ballistic mist onto foliage/soil -> soil darkening + elastic branch sway',
+  execute: (s) => {
+    s.sprayer_pulled = true;
+    s.sprayer_aim = 'plant';
+    s.spray_mode = 'spray';
+    s.water_temp_target_c = 22.0;
+    s.faucet_flow_target = 0.50;
+    excitePlantBranches(3.8);
+    return { note: 'Combo 3 Active: Braided sprayer extended to potted plant — mist hydrating soil & swaying leaves!' };
+  }
+});
+
+harness.setResetHandler(() => {
+  if (typeof vrRig !== 'undefined') vrRig.resetAllMovables();
+  plateGroup.visible = false;
+  waterSurface.visible = false;
+  streamMesh.visible = false;
+  hoseMesh.visible = false;
+  dyn.flowVel = 0; dyn.swivelActual = 0; dyn.swivelVel = 0;
+  dyn.strainerXActual = -0.175; dyn.strainerXVel = 0;
+  dyn.wandPos.copy(wandDockPos); dyn.wandVel.set(0, 0, 0);
+  for (const d of droplets) { d.active = false; d.mesh.visible = false; }
+  for (const sp of steamPuffs) { sp.active = false; sp.sprite.visible = false; }
+  for (const b of foamBubbles) { b.mesh.visible = false; b.radius = b.baseRadius; }
+});
+
+// ============================================================================
+// 9B. UNIVERSAL META QUEST VR RIG & 6-DoF MOVABLE OBJECT PHYSICS
+// ============================================================================
+const vrRig = new UniversalVRRig({
+  harness, scene, camera, renderer, controls,
+  vrStartPos: [0.02, -0.88, 0.56], // Aligns countertop (y=0) to real 88cm waist height in Quest!
+  excludeIds: ['faucet'],          // Faucet stays deck-mounted; all bottles, plant & strainer are 6-DoF movable!
+  surfaces: [
+    // Countertop surround (4 rectangles around recessed sink cutout)
+    { id: 'countertop', y: 0.0, minX: -0.78, maxX: 0.78, minZ: -0.45, maxZ: -0.17, restitution: 0.15, friction: 0.45 },
+    { id: 'countertop', y: 0.0, minX: -0.78, maxX: 0.78, minZ: 0.21,  maxZ: 0.46,  restitution: 0.15, friction: 0.45 },
+    { id: 'countertop', y: 0.0, minX: -0.78, maxX: -0.30, minZ: -0.17, maxZ: 0.21, restitution: 0.15, friction: 0.45 },
+    { id: 'countertop', y: 0.0, minX: 0.30,  maxX: 0.78,  minZ: -0.17, maxZ: 0.21, restitution: 0.15, friction: 0.45 },
+    // Recessed stainless steel sink basin floor! Dropped objects fall right inside the sink!
+    { id: null, y: -0.19, minX: -0.30, maxX: 0.30, minZ: -0.17, maxZ: 0.21, restitution: 0.24, friction: 0.32 }
+  ],
+  onInteractEntity: (id, hit) => {
+    if (hit?.userData?.part === 'spray_switch') { harness.performAction('faucet_spray_mode'); return; }
+    if (id === 'faucet') harness.performAction('faucet_flow_cycle');
+    else if (id === 'sink_drain') harness.performAction('drain_toggle_stopper');
+    else if (id === 'strainer_basket') harness.performAction('strainer_slide');
+    else if (id === 'dish_soap') harness.performAction('dish_soap_pump');
+    else if (id === 'hand_soap') harness.performAction('hand_soap_pump');
+    else if (id === 'potted_plant') harness.performAction('plant_brush_leaves');
+  },
+  onGrabRelease: (id, pos) => {
+    // Dropping yellow dish soap over sink basin squeezes a bubbly splash into the water!
+    if ((id === 'dish_soap' || id === 'hand_soap') && Math.abs(pos.x) < 0.32 && pos.z > -0.18 && pos.z < 0.22) {
+      harness.performAction('dish_soap_pump');
+    }
+    return false; // Let real gravity drop it onto countertop or into basin!
+  }
+});
+
+harness.mountHUD({
+  hints: 'Try Twist-Locking Hand Soap then Pumping, or aiming Sprayer at Plant before pulling wand out — preconditions block unphysical states!'
+});
+
+// Direct 3D Click Interaction
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([faucetRoot, drainGroup, strainerGroup, dishSoapGroup, handSoapGroup, plantGroup], true);
+  if (!hits.length) return;
+  const hit = hits[0].object;
+  if (hit.userData.part === 'spray_switch') { harness.performAction('faucet_spray_mode'); return; }
+  let obj = hit;
+  while (obj && !obj.userData.entityId) obj = obj.parent;
+  const id = obj?.userData?.entityId;
+  if (id === 'faucet') harness.performAction('faucet_flow_cycle');
+  else if (id === 'sink_drain') harness.performAction('drain_toggle_stopper');
+  else if (id === 'strainer_basket') harness.performAction('strainer_slide');
+  else if (id === 'dish_soap') harness.performAction('dish_soap_pump');
+  else if (id === 'hand_soap') harness.performAction('hand_soap_pump');
+  else if (id === 'potted_plant') harness.performAction('plant_brush_leaves');
+});
+
+// ============================================================================
+// 10. REALISTIC KITCHEN LIGHTING RIG
+// ============================================================================
+scene.add(new THREE.HemisphereLight('#f8faff', '#8e8a80', 0.58));
+const keyLight = new THREE.DirectionalLight('#fffbf2', 1.55);
+keyLight.position.set(0.55, 1.85, 0.85);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.bias = -0.0004;
+scene.add(keyLight);
+
+const rimLight = new THREE.PointLight('#e4f0ff', 0.9, 3.6);
+rimLight.position.set(-0.75, 0.72, 0.35);
+scene.add(rimLight);
+
+// ============================================================================
+// 11. SUB-LOOP 2P: CONTINUOUS PRE -> DURING -> POST PHYSICS ODE SOLVER
+// ============================================================================
+const clock = new THREE.Clock();
+const nozzleWorldPos = new THREE.Vector3();
+
+function stepSpring(val, vel, target, omega, zeta, dt) {
+  const acc = omega * omega * (target - val) - 2 * zeta * omega * vel;
+  vel += acc * dt;
+  val += vel * dt;
+  return [val, vel];
+}
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.04);
+  const t = clock.elapsedTime;
+  const st = harness.state;
+
+  // 1. Second-Order Spring-Damper Articulation (Lever, Swivel, Strainer Slide/Tilt, Pull-Down Hose)
+  [st.faucet_flow_actual, dyn.flowVel] = stepSpring(st.faucet_flow_actual, dyn.flowVel, st.faucet_flow_target, 11.0, 0.85, dt);
+  st.faucet_flow_actual = Math.max(0, Math.min(1.05, st.faucet_flow_actual));
+  leverPivot.rotation.z = st.faucet_flow_actual * 0.44;
+  const tempNorm = (st.water_temp_target_c - 16) / 44; // 0 cold .. 1 hot
+  leverPivot.rotation.x = -(tempNorm - 0.5) * 0.55;
+  tempRing.material.color.setRGB(0.2 + tempNorm * 0.78, 0.35, 0.95 - tempNorm * 0.78);
+
+  const targetSwivelRad = THREE.MathUtils.degToRad(st.spout_angle_deg);
+  [dyn.swivelActual, dyn.swivelVel] = stepSpring(dyn.swivelActual, dyn.swivelVel, targetSwivelRad, 7.5, 0.8, dt);
+  faucetSwivel.rotation.y = dyn.swivelActual;
+
+  // Pull-down wand Hooke spring-damper dynamics + dynamic braided hose geometry
+  const wandTarget = !st.sprayer_pulled
+    ? wandDockPos
+    : (st.sprayer_aim === 'plant' ? new THREE.Vector3(0.32, 0.25, -0.02) : new THREE.Vector3(0.05, 0.09, 0.25));
+  for (const ax of ['x', 'y', 'z']) {
+    const [p, v] = stepSpring(dyn.wandPos[ax], dyn.wandVel[ax], wandTarget[ax], 9.0, 0.78, dt);
+    dyn.wandPos[ax] = p; dyn.wandVel[ax] = v;
+  }
+  sprayerGroup.position.copy(dyn.wandPos);
+  const targetWandRotZ = (st.sprayer_pulled && st.sprayer_aim === 'plant') ? -0.42 : 0.0;
+  sprayerGroup.rotation.z += (targetWandRotZ - sprayerGroup.rotation.z) * Math.min(1, dt * 8);
+
+  const hoseStretch = dyn.wandPos.distanceTo(wandDockPos);
+  if (hoseStretch > 0.012) {
+    hoseMesh.visible = true;
+    const dockTip = new THREE.Vector3(0.036, 0.232, 0.205);
+    const wandTop = dyn.wandPos.clone().add(new THREE.Vector3(0, 0.045, 0));
+    const midPt = dockTip.clone().lerp(wandTop, 0.5).add(new THREE.Vector3(0, -0.04, 0.02));
+    hoseMesh.geometry.dispose();
+    hoseMesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([dockTip, midPt, wandTop]), 16, 0.0068, 10, false);
+  } else {
+    hoseMesh.visible = false;
+  }
+
+  // Strainer rail sliding & shake tilt spring (yield to user if grabbed/moved in VR!)
+  [dyn.strainerXActual, dyn.strainerXVel] = stepSpring(dyn.strainerXActual, dyn.strainerXVel, st.strainer_x_m, 8.5, 0.82, dt);
+  [dyn.strainerTiltActual, dyn.strainerTiltVel] = stepSpring(dyn.strainerTiltActual, dyn.strainerTiltVel, 0.0, 12.0, 0.35, dt);
+  if (!vrRig.isEntityManuallyMoved('strainer_basket')) {
+    strainerGroup.position.x = dyn.strainerXActual;
+    strainerGroup.rotation.z = dyn.strainerTiltActual * 0.14;
+  }
+
+  // Drain stopper & basket vertical position
+  const targetBasketY = st.drain_basket_in ? (st.drain_open ? 0.002 : -0.003) : 0.048;
+  drainBasketGroup.position.y += (targetBasketY - drainBasketGroup.position.y) * Math.min(1, dt * 9);
+
+  // Soap pump spring pistons + jug pour tilt + gentle rotations (yield to 6-DoF VR grab!)
+  [dyn.dishPumpY, dyn.dishPumpVel] = stepSpring(dyn.dishPumpY, dyn.dishPumpVel, 0.0, 18.0, 0.55, dt);
+  dishPumpHead.position.y = 0.208 + Math.max(-0.022, dyn.dishPumpY);
+  [dyn.handPumpY, dyn.handPumpVel] = stepSpring(dyn.handPumpY, dyn.handPumpVel, 0.0, 18.0, 0.55, dt);
+  handPumpHead.position.y = 0.156 + Math.max(-0.018, dyn.handPumpY);
+  handPumpHead.rotation.y += ((st.hand_soap_locked ? Math.PI / 2 : 0) - handPumpHead.rotation.y) * Math.min(1, dt * 10);
+
+  if (!vrRig.isEntityManuallyMoved('dish_soap')) {
+    if (dyn.dishPourTilt > 0.001) {
+      dyn.dishPourTilt = Math.max(0, dyn.dishPourTilt - dt * 1.1);
+      dishSoapGroup.rotation.z = -Math.sin(dyn.dishPourTilt * Math.PI) * 0.48;
+      dishSoapGroup.position.y = Math.sin(dyn.dishPourTilt * Math.PI) * 0.06;
+    } else {
+      dishSoapGroup.rotation.z = 0; dishSoapGroup.position.y = 0;
+    }
+    dishSoapGroup.rotation.y += (dyn.dishJugRot - dishSoapGroup.rotation.y) * Math.min(1, dt * 6);
+  }
+  if (!vrRig.isEntityManuallyMoved('hand_soap')) {
+    handSoapGroup.rotation.y += (dyn.handBottleRot - handSoapGroup.rotation.y) * Math.min(1, dt * 6);
+  }
+  if (!vrRig.isEntityManuallyMoved('potted_plant')) {
+    plantGroup.rotation.y += (dyn.plantRot - plantGroup.rotation.y) * Math.min(1, dt * 6);
+  }
+
+  // Plant branch damped harmonic oscillation + moisture soil darkening
+  for (const b of plantBranches) {
+    [b.angle, b.vel] = stepSpring(b.angle, b.vel, Math.sin(t * 1.4 + b.phase) * 0.012, 8.5, 0.24, dt);
+    b.pivot.rotation.z = b.angle * 0.18;
+    b.pivot.rotation.x = b.angle * 0.10;
+  }
+  const wetK = Math.min(1, st.soil_moisture);
+  soilMat.color.setRGB(0.85 - wetK * 0.45, 0.72 - wetK * 0.42, 0.58 - wetK * 0.36);
+  soilMat.roughness = 0.96 - wetK * 0.52;
+
+  // 2. Coupled Torricelli Fluid Volume + Thermal Mixing ODE
+  const flow = st.faucet_flow_actual;
+  const aimingBasin = !(st.sprayer_pulled && st.sprayer_aim === 'plant');
+  const qIn = aimingBasin ? flow * 0.042 : 0.0;
+  const areaMult = (st.drain_basket_in ? 1.0 : 1.6) * (1.0 - st.drain_clog_factor);
+  const qOut = (st.drain_open && st.water_level_m > 0.0005)
+    ? 0.145 * areaMult * Math.sqrt(Math.max(0.0001, st.water_level_m))
+    : 0.0;
+
+  st.water_level_m = Math.max(0, Math.min(0.145, st.water_level_m + (qIn - qOut) * dt));
+
+  // Thermal Mixing & Newton Cooling ODE
+  if (qIn > 0.002) {
+    const mixRate = qIn / (st.water_level_m + 0.018);
+    st.basin_water_temp_c += (st.water_temp_target_c - st.basin_water_temp_c) * Math.min(1, mixRate * dt * 2.2);
+  }
+  st.basin_water_temp_c += (22.0 - st.basin_water_temp_c) * 0.045 * dt;
+
+  const waterY = -basinH + 0.006 + st.water_level_m;
+  waterSurface.visible = st.water_level_m > 0.0018;
+  waterSurface.position.y = waterY;
+
+  // Real-time capillary ripples & drain vortex dimple on water mesh
+  aerator.getWorldPosition(nozzleWorldPos);
+  if (waterSurface.visible) {
+    const wp = waterSurface.geometry.attributes.position;
+    for (let i = 0; i < wp.count; i++) {
+      const vx = wp.getX(i), vy = wp.getY(i);
+      const dJet = Math.hypot(vx - nozzleWorldPos.x, vy + nozzleWorldPos.z - 0.018);
+      const dDrain = Math.hypot(vx - 0.01, vy + 0.070);
+      const ripple = (aimingBasin && flow > 0.05) ? Math.sin(dJet * 52 - t * 14) * 0.0030 * Math.exp(-dJet * 3.8) : Math.sin(dJet * 25 - t * 4) * 0.0005;
+      const vortex = (st.drain_open && qOut > 0.005) ? -0.012 * Math.exp(-dDrain * 18) : 0;
+      wp.setZ(i, ripple + vortex);
+    }
+    wp.needsUpdate = true;
+    waterSurface.geometry.computeVertexNormals();
+  }
+
+  // 3. Water Stream, Strainer Mesh Interception, Plant Watering & Ballistic Droplets
+  const hitsStrainer = aimingBasin && Math.abs(nozzleWorldPos.x - dyn.strainerXActual) < 0.105 && Math.abs(nozzleWorldPos.z - 0.022) < 0.14;
+  const hitY = hitsStrainer ? Math.max(waterY, -0.085) : Math.max(-basinH + 0.006, waterY);
+
+  if (flow > 0.04) {
+    if (!aimingBasin) {
+      // Watering Potted Plant via pulled-down sprayer!
+      streamMesh.visible = false;
+      st.soil_moisture = Math.min(1.0, st.soil_moisture + flow * 0.18 * dt);
+      if (Math.random() < 0.35) excitePlantBranches(0.95);
+      for (let k = 0; k < 4; k++) {
+        spawnDroplet(
+          nozzleWorldPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.02, -0.01, (Math.random() - 0.5) * 0.02)),
+          new THREE.Vector3(0.35 + (Math.random() - 0.5) * 0.25, -0.85, -0.35 + (Math.random() - 0.5) * 0.25),
+          0.35, 'water'
+        );
+      }
+    } else if (st.spray_mode === 'stream') {
+      const len = Math.max(0.02, nozzleWorldPos.y - hitY);
+      streamMesh.visible = true;
+      streamMesh.position.set(nozzleWorldPos.x, hitY + len / 2, nozzleWorldPos.z);
+      const pulse = 1.0 + 0.05 * Math.sin(t * 38);
+      streamMesh.scale.set(flow * pulse, len / 0.32, flow * pulse);
+      for (let k = 0; k < 3; k++) {
+        const a = Math.random() * Math.PI * 2, spd = 0.12 + Math.random() * 0.26;
+        spawnDroplet(
+          new THREE.Vector3(nozzleWorldPos.x + (Math.random() - 0.5) * 0.012, hitY + 0.005, nozzleWorldPos.z + (Math.random() - 0.5) * 0.012),
+          new THREE.Vector3(Math.cos(a) * spd, 0.22 + Math.random() * 0.34, Math.sin(a) * spd),
+          0.30 + Math.random() * 0.2, 'water'
+        );
+      }
+      // Edge (faucet <-> strainer_basket): secondary rain-through droplets dripping below mesh!
+      if (hitsStrainer && hitY > waterY + 0.005) {
+        for (let k = 0; k < 2; k++) {
+          spawnDroplet(
+            new THREE.Vector3(nozzleWorldPos.x + (Math.random() - 0.5) * 0.06, -0.105, nozzleWorldPos.z + (Math.random() - 0.5) * 0.08),
+            new THREE.Vector3((Math.random() - 0.5) * 0.05, -0.5, (Math.random() - 0.5) * 0.05),
+            0.35, 'water'
+          );
+        }
+      }
+    } else {
+      streamMesh.visible = false;
+      for (let k = 0; k < 6; k++) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * 0.016;
+        spawnDroplet(
+          new THREE.Vector3(nozzleWorldPos.x + Math.cos(a) * r, nozzleWorldPos.y - 0.004, nozzleWorldPos.z + Math.sin(a) * r),
+          new THREE.Vector3(Math.cos(a) * 0.18, -1.45 - Math.random() * 0.3, Math.sin(a) * 0.18),
+          0.40, 'water'
+        );
+      }
+    }
+  } else {
+    streamMesh.visible = false;
+  }
+
+  // Update Ballistic Droplets (gravity g = 9.81 m/s^2 + bounce)
+  const floorHitY = Math.max(-basinH + 0.006, waterY);
+  for (const d of droplets) {
+    if (!d.active) continue;
+    d.age += dt;
+    if (d.age >= d.life) { d.active = false; d.mesh.visible = false; continue; }
+    d.vel.y -= 9.81 * dt;
+    d.mesh.position.addScaledVector(d.vel, dt);
+    if (d.mesh.position.y < floorHitY) {
+      d.mesh.position.y = floorHitY;
+      d.vel.y *= -0.24; d.vel.x *= 0.65; d.vel.z *= 0.65;
+    }
+  }
+
+  // 4. Surfactant Foam Nucleation, Plate Grease Dissolution & Coriolis Vortex Flush
+  const jetEnergy = aimingBasin ? flow * flow : 0;
+  if (st.soap_concentration > 0.01 && (jetEnergy > 0.05 || st.water_level_m > 0.01)) {
+    const tempBoost = 1.0 + Math.max(0, st.basin_water_temp_c - 20) * 0.02;
+    const growth = st.soap_concentration * jetEnergy * 0.52 * tempBoost;
+    st.foam_volume = Math.min(1.0, Math.max(0, st.foam_volume + (growth - 0.04 * st.foam_volume) * dt));
+  }
+  if (st.drain_open && qOut > 0.004) {
+    const flushRate = qOut / Math.max(0.025, st.water_level_m + 0.02);
+    st.soap_concentration = Math.max(0, st.soap_concentration * Math.exp(-flushRate * dt * 0.75));
+    st.foam_volume = Math.max(0, st.foam_volume * Math.exp(-flushRate * dt * 0.9));
+  }
+  // Plate grease dissolution ODE when rinsed or submerged in hot soapy water
+  if (st.plate_in_strainer && st.plate_grease > 0) {
+    const submerged = waterY > -0.105;
+    const washRate = ((hitsStrainer && flow > 0.1) ? 0.25 * flow : 0) + (submerged ? 0.16 : 0);
+    if (washRate > 0) {
+      const chemFactor = (1.0 + 3.2 * st.soap_concentration) * (st.basin_water_temp_c / 24.0);
+      st.plate_grease = Math.max(0, st.plate_grease - washRate * chemFactor * dt * 0.35);
+      greaseMat.opacity = st.plate_grease * 0.92;
+    }
+  }
+
+  // Animate Floating Foam Bubbles (Coriolis inward spiral when drain open!)
+  const activeCount = Math.floor(st.foam_volume * foamBubbles.length);
+  for (let i = 0; i < foamBubbles.length; i++) {
+    const b = foamBubbles[i];
+    if (i < activeCount && (st.water_level_m > 0.002 || jetEnergy > 0.04)) {
+      b.mesh.visible = true;
+      if (st.drain_open && qOut > 0.004) {
+        b.angle += dt * (1.8 + 0.12 / Math.max(0.02, b.radius));
+        b.radius = Math.max(0.012, b.radius - dt * 0.055);
+      } else {
+        b.angle += dt * (jetEnergy > 0.05 ? 0.45 : 0.08);
+        b.radius += (b.baseRadius - b.radius) * dt * 0.6;
+      }
+      b.mesh.position.set(0.01 + Math.cos(b.angle) * b.radius, floorHitY + 0.005, 0.04 + Math.sin(b.angle) * b.radius * 0.7);
+      b.mesh.scale.setScalar(b.scale * (0.85 + 0.15 * Math.sin(t * 3 + i)));
+    } else {
+      b.mesh.visible = false;
+      b.radius = b.baseRadius;
+    }
+  }
+
+  // 5. Thermal Steam Rising Plume when Hot Water T > 42°C!
+  const hotSteamActive = (st.basin_water_temp_c > 42 && st.water_level_m > 0.004) || (aimingBasin && flow > 0.15 && st.water_temp_target_c > 46);
+  if (hotSteamActive && Math.random() < 0.32) {
+    const sp = steamPuffs[steamCursor % steamPuffs.length];
+    steamCursor++;
+    sp.active = true; sp.age = 0; sp.life = 1.6 + Math.random() * 0.9;
+    sp.sprite.visible = true;
+    sp.sprite.position.set((Math.random() - 0.5) * 0.22, floorHitY + 0.02, 0.02 + (Math.random() - 0.5) * 0.14);
+    sp.sprite.scale.setScalar(0.06);
+    sp.vel.set((Math.random() - 0.5) * 0.04, 0.12 + Math.random() * 0.07, (Math.random() - 0.5) * 0.04);
+  }
+  for (const sp of steamPuffs) {
+    if (!sp.active) continue;
+    sp.age += dt;
+    if (sp.age >= sp.life) { sp.active = false; sp.sprite.visible = false; continue; }
+    const u = sp.age / sp.life;
+    sp.sprite.position.addScaledVector(sp.vel, dt);
+    sp.sprite.scale.setScalar(0.06 + u * 0.18);
+    sp.sprite.material.opacity = Math.sin(u * Math.PI) * 0.34;
+  }
+
+  vrRig.update(dt);
+  if (!renderer.xr.isPresenting) controls.update();
+  renderer.render(scene, camera);
+  harness.tickFrame(dt, {
+    flow: Number(st.faucet_flow_actual.toFixed(3)),
+    water_m: Number(st.water_level_m.toFixed(4)),
+    temp_c: Number(st.basin_water_temp_c.toFixed(1)),
+    foam: Number(st.foam_volume.toFixed(3)),
+    grease: Number(st.plate_grease.toFixed(3)),
+    soil_m: Number(st.soil_moisture.toFixed(3))
+  });
+}
+renderer.setAnimationLoop(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

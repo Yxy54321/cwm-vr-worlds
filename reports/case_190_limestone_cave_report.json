@@ -1,0 +1,127 @@
+{
+  "scene_id": "case_190_limestone_cave",
+  "title": "WBench Case 190 \u00b7 Limestone Cave Exploration",
+  "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/case_190_limestone_cave.spec.json",
+  "spec_sha256": "171aa9e7303ceec73601073b31d15cf6542fff1e726d1027002a2055aa1e3839",
+  "timestamp_utc": "2026-12-01T14:56:10.137770+00:00",
+  "overall_passed": true,
+  "gate1_spec_and_graph": {
+    "passed": true,
+    "errors": [],
+    "interactable_entities": 6,
+    "per_entity_interaction_counts": {
+      "flashlight": 7,
+      "weak_wall": 5,
+      "bats": 6,
+      "crystal_formations": 6,
+      "loose_crystal": 4,
+      "water_crack": 8
+    },
+    "under_covered_entities": [],
+    "tier_counts": {
+      "step_2_1_node_actions": 12,
+      "step_2_2_edges": 6,
+      "step_2_2_edge_actions": 6,
+      "step_2_3_combos": 3,
+      "total_actions": 21
+    }
+  },
+  "gate2_mujoco_physics": {
+    "scene_id": "case_190_limestone_cave",
+    "mujoco_version": "3.16.0",
+    "mjcf_xml_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_190_limestone_cave.xml",
+    "trajectories_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_190_limestone_cave_trajectories.json",
+    "passed": true,
+    "static_equilibrium": {
+      "passed": true,
+      "duration_s": 1.6,
+      "steps_simulated": 800,
+      "nan_detected": false,
+      "initial_max_penetration_m": 0.0,
+      "final_max_penetration_m": 4e-05,
+      "max_settling_drift_m": 0.00204,
+      "per_body_drift_m": {
+        "flashlight": 0.00104,
+        "weak_wall": 0.00204,
+        "loose_crystal": 0.00204
+      },
+      "peak_transient_speed": 0.1962,
+      "final_kinetic_energy_J": 0.0,
+      "active_contacts_at_rest": 12
+    },
+    "pre_during_post_probes": [
+      {
+        "name": "flashlight_drop_on_ledge",
+        "entity_id": "flashlight",
+        "probe_type": "free_drop",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 1e-05,
+        "post_value": 0.0,
+        "peak_velocity": 1.6481,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 70
+      },
+      {
+        "name": "weak_wall_boulder_collapse",
+        "entity_id": "weak_wall",
+        "probe_type": "impulse_push",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.39038,
+        "post_value": 0.39095,
+        "peak_velocity": 1.9479,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 87
+      },
+      {
+        "name": "loose_crystal_ballistic_toss",
+        "entity_id": "loose_crystal",
+        "probe_type": "impulse_push",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.86434,
+        "post_value": 1.00599,
+        "peak_velocity": 2.859,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 87
+      }
+    ]
+  },
+  "gate3_html_visual_contract": {
+    "passed": true,
+    "html_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/scenes/case_190_limestone_cave.html",
+    "checks": {
+      "imports_world_sdk": true,
+      "uses_shadow_map": true,
+      "uses_aces_tonemapping": true,
+      "uses_environment_ibl": true,
+      "registers_pairwise_edges": true,
+      "samples_continuous_telemetry": true,
+      "webxr_vr_enabled": true,
+      "has_pov_preset": true,
+      "has_closeup_presets": true
+    },
+    "camera_presets_found": [
+      "pov",
+      "closeup_flashlight",
+      "deep_passage",
+      "crystal_cavern",
+      "closeup_crystals"
+    ],
+    "loop1_visual_checklist": [
+      "Capture clean POV (pov) with HUD hidden (H) and inspect composition/lighting/IBL.",
+      "Capture hero closeups (['closeup_flashlight', 'closeup_crystals']) to verify beveled/lathe silhouettes and zero primitive CG artifacts.",
+      "Click 'Physics & Graph' -> 'Run Full Pre->During->Post Suite' to verify all actions, negative preconditions, mid-motion invariants, and WebGL pixel-diff sync."
+    ]
+  }
+}

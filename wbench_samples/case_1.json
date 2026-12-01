@@ -1,0 +1,74 @@
+{
+  "id": "1",
+  "environment_prompt": "A modern city street in clear daylight. A broad asphalt road with cracked pavement, lined on both sides with storefronts including Cafe Luna, a bookstore, and City Deli with colorful awnings. Parked cars — including a blue sedan — sit along the curbs. Traffic lights, power lines, and mid-rise brick and concrete buildings frame the view. A signalized intersection lies farther ahead with light urban traffic. Occasionally a distant vehicle passes through the intersection. A yellow school bus drives past on the road from behind, overtaking the viewpoint.",
+  "character_prompt": "A medium-sized Shiba Inu with tan-and-cream fur, a curled tail, and an orange harness. Trots forward with a light bouncing gait, paws lifting quickly off the ground.",
+  "perspective_prompt": "Third-person view from behind and slightly above the Shiba Inu, following the dog as the central subject.",
+  "settings": {
+    "scene": {
+      "environment": "outdoor",
+      "attribute": "realistic",
+      "name": "city_street",
+      "category": "Urban"
+    },
+    "perspective": "third_person",
+    "subject": {
+      "type": "animal",
+      "desc": "a medium-sized Shiba Inu with tan-and-cream fur, a curled tail, and an orange harness",
+      "movement": "light-footed and agile"
+    },
+    "initial_image": "images/case_1.jpg",
+    "style_new": "styled",
+    "subject_mask": "masks/case_1_mask.png"
+  },
+  "interactions": [
+    {
+      "turn": 1,
+      "type": "navigation",
+      "action": "W"
+    },
+    {
+      "turn": 2,
+      "type": "navigation",
+      "action": "right"
+    },
+    {
+      "turn": 3,
+      "type": "navigation",
+      "action": "right"
+    },
+    {
+      "turn": 4,
+      "type": "navigation",
+      "action": "left"
+    }
+  ],
+  "nav_cate": "progressive",
+  "scene_adherence": {
+    "visible_part": "A modern city street is in clear daylight. A broad asphalt road with cracked pavement is lined on both sides with storefronts including Cafe Luna, a bookstore, and City Deli with colorful awnings. Parked cars including a blue sedan sit along the curbs. Traffic lights, power lines, and mid-rise brick and concrete buildings frame the view. A signalized intersection lies farther ahead with light urban traffic.",
+    "offscreen_part": "Occasionally a distant vehicle passes through the intersection. A yellow school bus drives past on the road from behind, overtaking the viewpoint.",
+    "visible_count": 8,
+    "offscreen_count": 2
+  },
+  "subject_adherence": {
+    "appearance_part": "It is a medium-sized Shiba Inu with tan-and-cream fur, a curled tail, and an orange harness.",
+    "action_part": "It trots forward with a light bouncing gait, and its paws lift quickly off the ground."
+  },
+  "metric_list": [
+    "aesthetic_quality",
+    "imaging_quality",
+    "temporal_flickering",
+    "dynamic_degree",
+    "motion_smoothness",
+    "hpsv3_quality",
+    "background_consistency",
+    "segment_continuity",
+    "geometric_consistency",
+    "photometric_consistency",
+    "visual_plausibility",
+    "perspective_consistency",
+    "subject_consistency",
+    "navigation_trajectory",
+    "scene_adherence",
+    "subject_adherence"
+  ]
+}

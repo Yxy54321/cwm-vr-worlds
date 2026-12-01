@@ -1,0 +1,148 @@
+{
+  "scene_id": "blind_test_laundry_room",
+  "title": "Blind Test \u00b7 Multi-Region Laundry Room & Washing Machine",
+  "spec_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/specs/blind_test_laundry_room.spec.json",
+  "spec_sha256": "4f1c26a90351d435c6d031b3df01e89df1f027877f80789596234d7ec2b13760",
+  "timestamp_utc": "2026-12-01T14:56:10.000361+00:00",
+  "overall_passed": true,
+  "gate1_spec_and_graph": {
+    "passed": true,
+    "errors": [],
+    "interactable_entities": 7,
+    "per_entity_interaction_counts": {
+      "washer_door": 8,
+      "washer_dispenser": 6,
+      "washer_controls": 5,
+      "garment_01": 6,
+      "garment_02": 6,
+      "detergent_bottle": 4,
+      "basket": 6
+    },
+    "under_covered_entities": [],
+    "tier_counts": {
+      "step_2_1_node_actions": 14,
+      "step_2_2_edges": 6,
+      "step_2_2_edge_actions": 7,
+      "step_2_3_combos": 2,
+      "total_actions": 23
+    }
+  },
+  "gate2_mujoco_physics": {
+    "scene_id": "blind_test_laundry_room",
+    "mujoco_version": "3.16.0",
+    "mjcf_xml_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/blind_test_laundry_room.xml",
+    "trajectories_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/blind_test_laundry_room_trajectories.json",
+    "passed": true,
+    "static_equilibrium": {
+      "passed": true,
+      "duration_s": 1.6,
+      "steps_simulated": 800,
+      "nan_detected": false,
+      "initial_max_penetration_m": 0.0,
+      "final_max_penetration_m": 4e-05,
+      "max_settling_drift_m": 0.00204,
+      "per_body_drift_m": {
+        "washer_door": 0.0,
+        "washer_dispenser": 0.0,
+        "washer_controls": 0.0,
+        "garment_01": 0.00204,
+        "garment_02": 0.00154,
+        "detergent_bottle": 0.00204,
+        "basket": 0.00204
+      },
+      "peak_transient_speed": 0.1962,
+      "final_kinetic_energy_J": 0.0,
+      "active_contacts_at_rest": 16
+    },
+    "pre_during_post_probes": [
+      {
+        "name": "washer_door_swing_open",
+        "entity_id": "washer_door",
+        "probe_type": "joint_actuate",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": -1.74211,
+        "post_value": -1.74995,
+        "peak_velocity": 29.615,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 78
+      },
+      {
+        "name": "detergent_drawer_slide_out",
+        "entity_id": "washer_dispenser",
+        "probe_type": "joint_actuate",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.15268,
+        "post_value": 0.15178,
+        "peak_velocity": 1.2535,
+        "final_kinetic_energy_J": 1.2e-05,
+        "samples_exported": 66
+      },
+      {
+        "name": "detergent_bottle_slide_on_washer",
+        "entity_id": "detergent_bottle",
+        "probe_type": "impulse_push",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.00551,
+        "post_value": 0.00551,
+        "peak_velocity": 0.2929,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 70
+      },
+      {
+        "name": "basket_slide_on_tile",
+        "entity_id": "basket",
+        "probe_type": "impulse_push",
+        "passed": true,
+        "nan_detected": false,
+        "joint_limits_respected": true,
+        "continuous_motion_verified": true,
+        "pre_value": 0.0,
+        "mid_during_value": 0.01453,
+        "post_value": 0.01453,
+        "peak_velocity": 0.3831,
+        "final_kinetic_energy_J": 0.0,
+        "samples_exported": 70
+      }
+    ]
+  },
+  "gate3_html_visual_contract": {
+    "passed": true,
+    "html_path": "/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/scenes/blind_test_laundry_room.html",
+    "checks": {
+      "imports_world_sdk": true,
+      "uses_shadow_map": true,
+      "uses_aces_tonemapping": true,
+      "uses_environment_ibl": true,
+      "registers_pairwise_edges": true,
+      "samples_continuous_telemetry": true,
+      "webxr_vr_enabled": true,
+      "has_pov_preset": true,
+      "has_closeup_presets": true
+    },
+    "camera_presets_found": [
+      "pov",
+      "hero_34",
+      "closeup_washer",
+      "closeup_shelf_garments",
+      "closeup_detergent",
+      "top_down"
+    ],
+    "loop1_visual_checklist": [
+      "Capture clean POV (pov) with HUD hidden (H) and inspect composition/lighting/IBL.",
+      "Capture hero closeups (['closeup_washer', 'closeup_shelf_garments', 'closeup_detergent']) to verify beveled/lathe silhouettes and zero primitive CG artifacts.",
+      "Click 'Physics & Graph' -> 'Run Full Pre->During->Post Suite' to verify all actions, negative preconditions, mid-motion invariants, and WebGL pixel-diff sync."
+    ]
+  }
+}

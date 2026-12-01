@@ -1,0 +1,53 @@
+{
+  "id": "230",
+  "environment_prompt": "A clean, well-lit modern kitchen. A stainless steel single-basin sink with a tall pull-down faucet turned off. A yellow dish soap bottle and a white hand soap dispenser on the left of the countertop. A small green potted plant on the right. White stone countertop. A mesh strainer basket in the left basin. Below the faucet, a visible drain in the right basin where water will collect. The faucet handle is a single-lever type that rotates to control water flow. A dish drying rack sits further along the countertop to the right.",
+  "character_prompt": "First-person viewer.",
+  "perspective_prompt": "First-person perspective, looking downward at the kitchen sink from a standing position, viewer's right hand reaching toward the sink basin.",
+  "settings": {
+    "scene": {
+      "environment": "indoor",
+      "attribute": "realistic",
+      "name": "kitchen",
+      "category": "Indoor"
+    },
+    "perspective": "first_person",
+    "subject": {
+      "type": "human",
+      "desc": "",
+      "movement": ""
+    },
+    "initial_image": "images/case_230.jpg",
+    "tracking_object": null,
+    "style_new": "photorealistic",
+    "subject_mask": "masks/case_230_mask.png"
+  },
+  "interactions": [
+    {
+      "type": "subject_action",
+      "action": "Turn on the faucet.",
+      "turn": 1
+    },
+    {
+      "type": "subject_action",
+      "action": "Turn off the faucet.",
+      "turn": 2
+    }
+  ],
+  "nav_cate": "none",
+  "metric_list": [
+    "aesthetic_quality",
+    "imaging_quality",
+    "temporal_flickering",
+    "dynamic_degree",
+    "motion_smoothness",
+    "hpsv3_quality",
+    "background_consistency",
+    "segment_continuity",
+    "geometric_consistency",
+    "photometric_consistency",
+    "visual_plausibility",
+    "perspective_consistency",
+    "subject_consistency",
+    "subject_action_adherence"
+  ]
+}

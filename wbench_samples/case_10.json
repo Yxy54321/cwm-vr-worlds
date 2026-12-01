@@ -1,0 +1,80 @@
+{
+  "id": "10",
+  "environment_prompt": "A sunlit European city square paved with large stone slabs. To the right, a circular stone fountain sprays water upward, surrounded by a low flower bed with pink and red blooms. People sit at metal cafe tables outside a shop with a dark sign reading 'CAFE EUROPA'. Paper shopping bags rest on the ground near the seating. To the left, a wide stone staircase without railings leads up to a higher terrace; at the top stands a bronze equestrian statue on a granite pedestal, partially hidden by the staircase wall. A tree-lined boulevard stretches toward a distant triumphal arch. Scattered pedestrians stroll across the square. Warm late-afternoon sunlight casts long shadows on the stone slabs. Beyond the staircase to the left, the upper terrace opens onto a balustrade-lined overlook with potted orange trees and a few wooden benches. To the far right past the cafe, a narrow stone-paved side street leads between pastel-coloured townhouses with wrought-iron balconies.",
+  "character_prompt": "A golden retriever with golden-cream fur, a blue chest harness, and a pair of small orange saddlebags strapped to its back. Trots with tail held high and wagging.",
+  "perspective_prompt": "Third-person view from behind and slightly above the golden retriever, following the dog as the central subject across the plaza.",
+  "settings": {
+    "scene": {
+      "environment": "outdoor",
+      "attribute": "realistic",
+      "name": "european_plaza",
+      "category": "Urban"
+    },
+    "perspective": "third_person",
+    "subject": {
+      "type": "animal",
+      "desc": "a golden retriever with golden-cream fur, a blue chest harness, and a pair of small orange saddlebags strapped to its back",
+      "movement": "trots with tail held high and wagging"
+    },
+    "tracking_object": {
+      "desc": "three paper shopping bags near the café seating",
+      "point": null
+    },
+    "initial_image": "images/case_10.jpg",
+    "style_new": "styled",
+    "subject_mask": "masks/case_10_mask.png"
+  },
+  "interactions": [
+    {
+      "turn": 1,
+      "type": "navigation",
+      "action": "A"
+    },
+    {
+      "turn": 2,
+      "type": "navigation",
+      "action": "A"
+    },
+    {
+      "turn": 3,
+      "type": "navigation",
+      "action": "D"
+    },
+    {
+      "turn": 4,
+      "type": "navigation",
+      "action": "D"
+    }
+  ],
+  "nav_cate": "roundtrip",
+  "scene_adherence": {
+    "visible_part": "A sunlit European city square is paved with large stone slabs. To the right, a circular stone fountain sprays water upward, surrounded by a low flower bed with pink and red blooms. People sit at metal cafe tables outside a shop with a dark sign reading 'CAFE EUROPA'. Paper shopping bags rest on the ground near the seating. To the left, a wide stone staircase without railings leads up to a higher terrace lined with a balustrade. A tree-lined boulevard stretches toward a distant triumphal arch. Scattered pedestrians stroll across the square. Warm late-afternoon sunlight casts long shadows on the stone slabs.",
+    "offscreen_part": "At the top of the left staircase stands a bronze equestrian statue on a granite pedestal, partially hidden by the staircase wall. The balustrade-lined overlook on the upper terrace has potted orange trees and a few wooden benches. To the far right past the cafe, a narrow stone-paved side street leads between pastel-coloured townhouses with wrought-iron balconies.",
+    "visible_count": 9,
+    "offscreen_count": 3
+  },
+  "subject_adherence": {
+    "appearance_part": "The subject is a golden retriever with golden-cream fur, a blue chest harness, and a pair of small orange saddlebags strapped to its back.",
+    "action_part": "The golden retriever trots with its tail held high and wagging."
+  },
+  "metric_list": [
+    "aesthetic_quality",
+    "imaging_quality",
+    "temporal_flickering",
+    "dynamic_degree",
+    "motion_smoothness",
+    "hpsv3_quality",
+    "background_consistency",
+    "segment_continuity",
+    "geometric_consistency",
+    "photometric_consistency",
+    "visual_plausibility",
+    "perspective_consistency",
+    "subject_consistency",
+    "navigation_trajectory",
+    "spatial_consistency",
+    "gated_spatial_consistency",
+    "scene_adherence",
+    "subject_adherence"
+  ]
+}

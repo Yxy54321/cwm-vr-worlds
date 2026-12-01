@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CWM-Harness Universal World Specification",
+  "description": "Domain-agnostic specification compiling into both Three.js interactive HTML worlds and real MuJoCo MJCF physics verification models.",
+  "type": "object",
+  "required": ["scene_id", "title", "html_path", "entities", "edges", "actions", "mujoco_probes"],
+  "properties": {
+    "scene_id": { "type": "string" },
+    "title": { "type": "string" },
+    "domain": { "type": "string" },
+    "html_path": { "type": "string" },
+    "reference_image": { "type": ["string", "null"] },
+    "ibl_preset": { "type": "string", "enum": ["bright_interior", "utility_room", "warm_night", "outdoor_daylight", "damp_cave"] },
+    "entities": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "category", "interactable", "shape", "size_m", "position_three", "physics"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "category": { "type": "string", "enum": ["surface", "architecture", "prop"] },
+          "interactable": { "type": "boolean" },
+          "supported_by": { "type": ["string", "null"] },
+          "shape": { "type": "string", "enum": ["box", "cylinder", "sphere"] },
+          "size_m": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+          "position_three": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+          "joint": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "enum": ["fixed", "free", "hinge", "slide"] },
+              "axis_three": { "type": "array", "items": { "type": "number" } },
+              "pivot_offset_three": { "type": "array", "items": { "type": "number" } },
+              "range": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "damping": { "type": "number" },
+              "stiffness": { "type": "number" }
+            }
+          },
+          "physics": {
+            "type": "object",
+            "required": ["material", "mass_kg", "friction"],
+            "properties": {
+              "material": { "type": "string" },
+              "mass_kg": { "type": "number" },
+              "friction": { "type": "number" },
+              "restitution": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["entity_a", "entity_b", "label", "physics_law"],
+        "properties": {
+          "entity_a": { "type": "string" },
+          "entity_b": { "type": "string" },
+          "label": { "type": "string" },
+          "physics_law": { "type": "string" }
+        }
+      }
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["id", "tier", "entities", "physics_law"],
+        "properties": {
+          "id": { "type": "string" },
+          "tier": { "type": "string", "enum": ["node", "edge", "combo"] },
+          "entities": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "physics_law": { "type": "string" }
+        }
+      }
+    },
+    "mujoco_probes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "entity_id", "probe_type"],
+        "properties": {
+          "name": { "type": "string" },
+          "entity_id": { "type": "string" },
+          "probe_type": { "type": "string", "enum": ["joint_actuate", "free_drop", "impulse_push"] },
+          "control_value": { "type": "number" },
+          "impulse_three": { "type": "array", "items": { "type": "number" } },
+          "drop_height_m": { "type": "number" },
+          "duration_during_s": { "type": "number" },
+          "duration_post_s": { "type": "number" }
+        }
+      }
+    }
+  }
+}

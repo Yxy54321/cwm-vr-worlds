@@ -1,0 +1,91 @@
+{
+  "scene_id": "case_230_kitchen_sink",
+  "title": "WBench Case 230 · Modern Kitchen Sink",
+  "domain": "indoor_kitchen_fluid_manipulation",
+  "html_path": "scenes/case_230_kitchen_sink.html",
+  "reference_image": "wbench_samples/images/case_230.jpg",
+  "ibl_preset": "bright_interior",
+  "entities": [
+    {
+      "id": "countertop", "label": "White Quartz Countertop", "category": "surface", "interactable": false,
+      "supported_by": null, "shape": "box", "size_m": [1.55, 0.04, 0.92], "position_three": [0.0, -0.02, 0.0],
+      "joint": { "type": "fixed" },
+      "physics": { "material": "engineered_quartz", "mass_kg": 82.0, "friction": 0.45, "restitution": 0.1 }
+    },
+    {
+      "id": "sink_drain", "label": "Recessed Drain & Basket", "category": "architecture", "interactable": true,
+      "supported_by": "countertop", "shape": "cylinder", "size_m": [0.10, 0.014, 0.10], "position_three": [0.01, -0.185, 0.045],
+      "joint": { "type": "slide", "axis_three": [0, 1, 0], "range": [-0.005, 0.055], "damping": 2.5 },
+      "physics": { "material": "stainless_steel_304", "mass_kg": 0.18, "friction": 0.4, "restitution": 0.15 }
+    },
+    {
+      "id": "faucet", "label": "Pull-Down Gooseneck Faucet", "category": "prop", "interactable": true,
+      "supported_by": "countertop", "shape": "cylinder", "size_m": [0.055, 0.34, 0.055], "position_three": [-0.015, 0.175, -0.195],
+      "joint": { "type": "hinge", "axis_three": [0, 1, 0], "pivot_offset_three": [0, -0.17, 0], "range": [-0.75, 0.35], "damping": 1.2 },
+      "physics": { "material": "brushed_stainless_304", "mass_kg": 3.1, "friction": 0.35, "restitution": 0.1 }
+    },
+    {
+      "id": "strainer_basket", "label": "Woven Mesh Strainer Basket", "category": "prop", "interactable": true,
+      "supported_by": "countertop", "shape": "box", "size_m": [0.19, 0.02, 0.28], "position_three": [-0.175, 0.015, 0.022],
+      "joint": { "type": "slide", "axis_three": [1, 0, 0], "range": [-0.05, 0.24], "damping": 3.2 },
+      "physics": { "material": "woven_stainless_304", "mass_kg": 0.54, "friction": 0.28, "restitution": 0.15 }
+    },
+    {
+      "id": "dish_soap", "label": "Yellow Dish Soap Jug", "category": "prop", "interactable": true,
+      "supported_by": "countertop", "shape": "box", "size_m": [0.125, 0.18, 0.08], "position_three": [-0.325, 0.091, -0.295],
+      "joint": { "type": "free" },
+      "physics": { "material": "hdpe_plastic", "mass_kg": 1.2, "friction": 0.42, "restitution": 0.15 }
+    },
+    {
+      "id": "hand_soap", "label": "White Hand Soap Dispenser", "category": "prop", "interactable": true,
+      "supported_by": "countertop", "shape": "box", "size_m": [0.082, 0.135, 0.058], "position_three": [-0.178, 0.0685, -0.305],
+      "joint": { "type": "free" },
+      "physics": { "material": "glossy_pp_plastic", "mass_kg": 0.48, "friction": 0.40, "restitution": 0.15 }
+    },
+    {
+      "id": "potted_plant", "label": "Schefflera Potted Plant", "category": "prop", "interactable": true,
+      "supported_by": "countertop", "shape": "cylinder", "size_m": [0.11, 0.10, 0.11], "position_three": [0.39, 0.051, -0.295],
+      "joint": { "type": "free" },
+      "physics": { "material": "glazed_ceramic", "mass_kg": 0.92, "friction": 0.50, "restitution": 0.10 }
+    }
+  ],
+  "edges": [
+    { "entity_a": "faucet", "entity_b": "sink_drain", "label": "Hydrostatic Continuity & Torricelli Drainage", "physics_law": "dh/dt = (Q_in - C_d*A*sqrt(2gh))/A_basin" },
+    { "entity_a": "faucet", "entity_b": "strainer_basket", "label": "Mesh Stream Interception & Plate Wash", "physics_law": "dG/dt = -k*Q_hit*(1+3.2*C_soap)*(T/24)" },
+    { "entity_a": "faucet", "entity_b": "dish_soap", "label": "Surfactant Kinetic Agitation -> Foam", "physics_law": "dF/dt = k*C_soap*E_jet*(1+0.02*T) - decay*F" },
+    { "entity_a": "faucet", "entity_b": "potted_plant", "label": "Pull-Down Sprayer Hydro-Transfer", "physics_law": "dM_soil/dt = k*Q_spray; branch torque = r x F_drop" },
+    { "entity_a": "sink_drain", "entity_b": "dish_soap", "label": "Coriolis Vortex Foam Drawdown", "physics_law": "dr/dt = -v_vortex(Q_out)/r" },
+    { "entity_a": "strainer_basket", "entity_b": "sink_drain", "label": "Basin Water Submersion of Strainer", "physics_law": "submerged = (y_water > y_basket_bottom)" }
+  ],
+  "actions": [
+    { "id": "faucet_flow_cycle", "tier": "node", "entities": ["faucet"], "physics_law": "Spring-damped lever -> continuous Q_in(theta)" },
+    { "id": "faucet_temp_cycle", "tier": "node", "entities": ["faucet"], "physics_law": "Thermal mixing ODE dT/dt -> steam > 42C" },
+    { "id": "faucet_spray_mode", "tier": "node", "entities": ["faucet"], "physics_law": "Laminar column vs multi-jet ballistic cone" },
+    { "id": "faucet_swivel", "tier": "edge", "entities": ["faucet", "strainer_basket"], "physics_law": "Hinge rotation 0..-38 deg" },
+    { "id": "faucet_pulldown", "tier": "node", "entities": ["faucet"], "physics_law": "Hooke counterweight spring retraction" },
+    { "id": "drain_toggle_stopper", "tier": "edge", "entities": ["sink_drain", "faucet"], "physics_law": "Seals/opens Torricelli drain orifice" },
+    { "id": "drain_toggle_basket", "tier": "node", "entities": ["sink_drain"], "physics_law": "Changes effective orifice discharge area" },
+    { "id": "drain_clear_debris", "tier": "node", "entities": ["sink_drain"], "physics_law": "Reduces hydraulic clog factor -> 0" },
+    { "id": "strainer_slide", "tier": "node", "entities": ["strainer_basket"], "physics_law": "Friction-damped rail slide" },
+    { "id": "strainer_tilt_shake", "tier": "node", "entities": ["strainer_basket"], "physics_law": "Rotational impulse sheds ballistic droplets" },
+    { "id": "strainer_toggle_plate", "tier": "node", "entities": ["strainer_basket"], "physics_law": "Places ceramic plate with lipid film G=1" },
+    { "id": "dish_soap_pump", "tier": "edge", "entities": ["dish_soap", "faucet"], "physics_law": "Ballistic viscous surfactant squirt" },
+    { "id": "dish_soap_pour", "tier": "node", "entities": ["dish_soap"], "physics_law": "Tilts jug & pours soap bolus" },
+    { "id": "dish_soap_nudge", "tier": "node", "entities": ["dish_soap"], "physics_law": "Coulomb friction slide/rotate" },
+    { "id": "hand_soap_pump", "tier": "node", "entities": ["hand_soap"], "physics_law": "Lock-gated spring piston pump" },
+    { "id": "hand_soap_twist_lock", "tier": "node", "entities": ["hand_soap"], "physics_law": "90 deg mechanical travel lock" },
+    { "id": "hand_soap_rotate", "tier": "node", "entities": ["hand_soap"], "physics_law": "Friction-damped bottle turn" },
+    { "id": "plant_brush_leaves", "tier": "node", "entities": ["potted_plant"], "physics_law": "Under-damped harmonic branch sway" },
+    { "id": "plant_water_sprayer", "tier": "edge", "entities": ["faucet", "potted_plant"], "physics_law": "Sprayer hydrates soil & sways foliage" },
+    { "id": "plant_rotate_pot", "tier": "node", "entities": ["potted_plant"], "physics_law": "Ceramic pot rotation with foliage lag" },
+    { "id": "combo_hot_soapy_wash", "tier": "combo", "entities": ["faucet", "sink_drain", "dish_soap", "strainer_basket"], "physics_law": "4-entity coupled fluid+thermal+foam+wash ODE" },
+    { "id": "combo_rinse_and_vortex_drain", "tier": "combo", "entities": ["faucet", "sink_drain", "strainer_basket", "dish_soap"], "physics_law": "Spray rinse + Torricelli Coriolis vortex flush" },
+    { "id": "combo_water_plant_and_retract", "tier": "combo", "entities": ["faucet", "potted_plant", "sink_drain"], "physics_law": "Braided hose pull-down watering + spring retract" }
+  ],
+  "mujoco_probes": [
+    { "name": "faucet_swivel_to_strainer", "entity_id": "faucet", "probe_type": "joint_actuate", "control_value": -0.66, "duration_during_s": 0.9, "duration_post_s": 0.6 },
+    { "name": "strainer_rail_slide", "entity_id": "strainer_basket", "probe_type": "joint_actuate", "control_value": 0.155, "duration_during_s": 0.9, "duration_post_s": 0.6 },
+    { "name": "dish_soap_nudge_slide", "entity_id": "dish_soap", "probe_type": "impulse_push", "impulse_three": [0.38, 0.0, 0.12], "duration_during_s": 0.6, "duration_post_s": 0.8 },
+    { "name": "hand_soap_gentle_drop", "entity_id": "hand_soap", "probe_type": "free_drop", "drop_height_m": 0.08, "duration_during_s": 0.6, "duration_post_s": 0.8 }
+  ]
+}
