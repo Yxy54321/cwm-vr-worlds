@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { WorldHarnessSDK, ProceduralTextures } from '../harness/world_sdk.js';
-import { UniversalVRRig } from '../harness/vr_rig.js';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=2';
 
 // ============================================================================
 // 1. RENDERER, SCENE & DAMP CAVE IBL (LOOP 1 PHOTOREALISM)
@@ -1100,6 +1100,7 @@ function animate() {
 renderer.setAnimationLoop(animate);
 
 window.addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);

@@ -45,9 +45,12 @@ export class UniversalVRRig {
     this.onGrabRelease = onGrabRelease;
     this.vrActions = vrActions;
 
-    // Enable WebXR on renderer
+    // Enable WebXR on renderer (with foveation for silky 72-90 FPS on Meta Quest!)
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    if (typeof this.renderer.xr.setFoveation === 'function') {
+      this.renderer.xr.setFoveation(1.0);
+    }
 
     // Camera Rig (holds camera + dual VR controllers/hands)
     this.rig = new THREE.Group();
@@ -216,6 +219,8 @@ export class UniversalVRRig {
   }
 
   _raycastFromController(ctrlState) {
+    // CRITICAL for Three.js WebXR: always bind active camera before raycasting & only test physical Meshes!
+    this.raycaster.camera = this.renderer.xr.isPresenting ? this.renderer.xr.getCamera() : this.camera;
     this.tempMatrix.identity().extractRotation(ctrlState.controller.matrixWorld);
     this.raycaster.ray.origin.setFromMatrixPosition(ctrlState.controller.matrixWorld);
     this.raycaster.ray.direction.set(0, 0, -1).applyMatrix4(this.tempMatrix);
@@ -228,16 +233,18 @@ export class UniversalVRRig {
       }
     }
 
-    // 2. Check all scene registered entities
-    const roots = [];
+    // 2. Collect ONLY visible physical Mesh descendants (skipping THREE.Sprite/Line/nonPhysical!)
+    const meshes = [];
     for (const ent of this.harness.entities.values()) {
-      if (ent.object3D && ent.object3D.visible && ent.category !== 'surface') {
-        roots.push(ent.object3D);
-      }
+      if (!ent.object3D || !ent.object3D.visible || ent.category === 'surface') continue;
+      ent.object3D.traverse((child) => {
+        if (child.isMesh && child.visible && !child.userData?.nonPhysical) {
+          meshes.push(child);
+        }
+      });
     }
-    const hits = this.raycaster.intersectObjects(roots, true);
+    const hits = this.raycaster.intersectObjects(meshes, false);
     for (const h of hits) {
-      if (h.object.userData?.nonPhysical) continue;
       let o = h.object;
       while (o && !o.userData.entityId) o = o.parent;
       if (o?.userData?.entityId) {
@@ -610,14 +617,23 @@ export class UniversalVRRig {
           btn.onclick = async () => {
             if (!currentSession) {
               try {
+                btn.textContent = 'Starting VR...';
                 const session = await navigator.xr.requestSession('immersive-vr', {
                   optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
                 });
                 session.addEventListener('end', onSessionEnded);
-                await this.renderer.xr.setSession(session);
+                try {
+                  this.renderer.xr.setReferenceSpaceType('local-floor');
+                  await this.renderer.xr.setSession(session);
+                } catch (refErr) {
+                  // Fallback cleanly if Quest Guardian is disabled (seated/local only)
+                  this.renderer.xr.setReferenceSpaceType('local');
+                  await this.renderer.xr.setSession(session);
+                }
                 currentSession = session;
                 btn.textContent = 'EXIT VR';
               } catch (err) {
+                console.error('[CWM VR Error]', err);
                 btn.textContent = 'VR Error: ' + (err?.message || 'denied');
               }
             } else {
@@ -718,76 +734,82 @@ export class UniversalVRRig {
   // ==========================================================================
   update(dt) {
     // 1. Update VR controllers, locomotion, grabbed 6-DoF transforms, and hover reticles
+    // Wrapped in try/catch so a controller/raycast hiccup NEVER blocks XR stereo frame submission!
     if (this.renderer.xr.isPresenting) {
-      let anyHover = false;
-      this.snapTurnCooldown = Math.max(0, this.snapTurnCooldown - dt);
+      try {
+        let anyHover = false;
+        this.snapTurnCooldown = Math.max(0, this.snapTurnCooldown - dt);
+        const activeCam = this.renderer.xr.getCamera();
 
-      for (const st of this.controllers) {
-        const curPos = new THREE.Vector3().setFromMatrixPosition(st.controller.matrixWorld);
-        const curQuat = new THREE.Quaternion().setFromRotationMatrix(st.controller.matrixWorld);
-        if (dt > 0.001) {
-          st.vel.lerp(curPos.clone().sub(st.prevPos).divideScalar(dt), 0.45);
-          const dq = curQuat.clone().multiply(st.prevQuat.clone().invert());
-          const angle = 2 * Math.acos(Math.min(1, Math.max(-1, dq.w)));
-          const s = Math.sqrt(1 - dq.w * dq.w);
-          if (s > 0.001) st.angVel.set(dq.x / s, dq.y / s, dq.z / s).multiplyScalar(angle / dt);
-        }
-        st.prevPos.copy(curPos);
-        st.prevQuat.copy(curQuat);
+        for (const st of this.controllers) {
+          const curPos = new THREE.Vector3().setFromMatrixPosition(st.controller.matrixWorld);
+          const curQuat = new THREE.Quaternion().setFromRotationMatrix(st.controller.matrixWorld);
+          if (dt > 0.001) {
+            st.vel.lerp(curPos.clone().sub(st.prevPos).divideScalar(dt), 0.45);
+            const dq = curQuat.clone().multiply(st.prevQuat.clone().invert());
+            const angle = 2 * Math.acos(Math.min(1, Math.max(-1, dq.w)));
+            const s = Math.sqrt(Math.max(0, 1 - dq.w * dq.w));
+            if (s > 0.001) st.angVel.set(dq.x / s, dq.y / s, dq.z / s).multiplyScalar(angle / dt);
+          }
+          st.prevPos.copy(curPos);
+          st.prevQuat.copy(curQuat);
 
-        // Thumbstick locomotion (Left = smooth walk, Right = 30° snap turn & height nudge)
-        const gp = st.inputSource?.gamepad;
-        if (gp && gp.axes.length >= 4) {
-          const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
-          const hand = st.inputSource.handedness;
+          // Thumbstick locomotion (Left = smooth walk in Quest head gaze, Right = 30° snap turn & height)
+          const gp = st.inputSource?.gamepad;
+          if (gp && gp.axes && gp.axes.length >= 4) {
+            const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
+            const hand = st.inputSource.handedness;
 
-          if (st.grabbed && Math.abs(ay) > 0.25) {
-            // While holding an object, thumbstick forward/back reels it closer/further!
-            st.grabbed.grabLocalOffset.z = Math.min(-0.10, Math.max(-2.4, st.grabbed.grabLocalOffset.z + ay * dt * 1.4));
-          } else if (hand === 'left' && (Math.abs(ax) > 0.16 || Math.abs(ay) > 0.16)) {
-            const headDir = new THREE.Vector3();
-            this.camera.getWorldDirection(headDir);
-            headDir.y = 0; headDir.normalize();
-            const headRight = new THREE.Vector3().crossVectors(headDir, new THREE.Vector3(0, 1, 0)).normalize();
-            this.rig.position.addScaledVector(headDir, -ay * 1.8 * dt);
-            this.rig.position.addScaledVector(headRight, ax * 1.5 * dt);
-          } else if (hand === 'right') {
-            if (Math.abs(ax) > 0.65 && this.snapTurnCooldown <= 0) {
-              this.rig.rotation.y -= Math.sign(ax) * (Math.PI / 6);
-              this.snapTurnCooldown = 0.30;
-            }
-            if (Math.abs(ay) > 0.45) {
-              this.rig.position.y -= ay * 0.65 * dt;
+            if (st.grabbed && Math.abs(ay) > 0.25) {
+              st.grabbed.grabLocalOffset.z = Math.min(-0.10, Math.max(-2.4, st.grabbed.grabLocalOffset.z + ay * dt * 1.4));
+            } else if (hand === 'left' && (Math.abs(ax) > 0.16 || Math.abs(ay) > 0.16)) {
+              const headDir = new THREE.Vector3();
+              activeCam.getWorldDirection(headDir);
+              headDir.y = 0;
+              if (headDir.lengthSq() > 1e-5) headDir.normalize();
+              const headRight = new THREE.Vector3().crossVectors(headDir, new THREE.Vector3(0, 1, 0)).normalize();
+              this.rig.position.addScaledVector(headDir, -ay * 1.8 * dt);
+              this.rig.position.addScaledVector(headRight, ax * 1.5 * dt);
+            } else if (hand === 'right') {
+              if (Math.abs(ax) > 0.65 && this.snapTurnCooldown <= 0) {
+                this.rig.rotation.y -= Math.sign(ax) * (Math.PI / 6);
+                this.snapTurnCooldown = 0.30;
+              }
+              if (Math.abs(ay) > 0.45) {
+                this.rig.position.y -= ay * 0.65 * dt;
+              }
             }
           }
-        }
 
-        // Update 6-DoF grabbed object pose
-        if (st.grabbed) {
-          const m = st.grabbed;
-          const worldOff = m.grabLocalOffset.clone().applyQuaternion(curQuat);
-          m.object3D.position.copy(curPos).add(worldOff);
-          m.object3D.quaternion.copy(curQuat).multiply(m.grabQuatOffset);
-          st.dot.visible = false;
-          continue;
-        }
-
-        // Raycast hover reticle & floating 3D tooltip
-        const hitRes = this._raycastFromController(st);
-        if (hitRes) {
-          const d = Math.min(4.0, hitRes.hit.distance);
-          st.dot.position.set(0, 0, -d);
-          st.dot.visible = true;
-          if (hitRes.kind === 'entity') {
-            const ent = this.harness.entities.get(hitRes.entityId);
-            this._updateTooltip(ent?.label || hitRes.entityId, hitRes.hit.point);
-            anyHover = true;
+          // Update 6-DoF grabbed object pose
+          if (st.grabbed) {
+            const m = st.grabbed;
+            const worldOff = m.grabLocalOffset.clone().applyQuaternion(curQuat);
+            m.object3D.position.copy(curPos).add(worldOff);
+            m.object3D.quaternion.copy(curQuat).multiply(m.grabQuatOffset);
+            st.dot.visible = false;
+            continue;
           }
-        } else {
-          st.dot.visible = false;
+
+          // Raycast hover reticle & floating 3D tooltip
+          const hitRes = this._raycastFromController(st);
+          if (hitRes) {
+            const d = Math.min(4.0, hitRes.hit.distance);
+            st.dot.position.set(0, 0, -d);
+            st.dot.visible = true;
+            if (hitRes.kind === 'entity') {
+              const ent = this.harness.entities.get(hitRes.entityId);
+              this._updateTooltip(ent?.label || hitRes.entityId, hitRes.hit.point);
+              anyHover = true;
+            }
+          } else {
+            st.dot.visible = false;
+          }
         }
+        if (!anyHover) this.hoverLabel.visible = false;
+      } catch (err) {
+        console.error('[UniversalVRRig XR update error]', err);
       }
-      if (!anyHover) this.hoverLabel.visible = false;
     }
 
     // 2. Step ballistic gravity, bounce & friction for all released movable props!

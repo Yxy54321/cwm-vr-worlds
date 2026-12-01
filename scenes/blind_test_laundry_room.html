@@ -30,7 +30,7 @@ import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { WorldHarnessSDK } from '../harness/world_sdk.js';
 import { GeometryCraft, MaterialCraft, createStudioIBL, autoMountContactShadows } from '../harness/asset_craft.js';
 import { SpringDamper1D, ContainerFluidODE, RotationalDrumODE, MuJoCoTrajectoryPlayer } from '../harness/physics_kernel.js';
-import { UniversalVRRig } from '../harness/vr_rig.js';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=2';
 
 // ============================================================================
 // 1. RENDERER, SCENE & UNIVERSAL UTILITY-ROOM IBL (ZERO CUSTOM SHADER HACKS!)
@@ -884,6 +884,7 @@ function animate() {
 renderer.setAnimationLoop(animate);
 
 window.addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
