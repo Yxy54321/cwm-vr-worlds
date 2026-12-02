@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { SpatialAudioEngine } from './spatial_audio.js?v=2';
+import { MuJoCoWasmBridge } from './mujoco_wasm_bridge.js?v=1';
 
 /**
  * CWM-Harness Universal Meta Quest WebXR & 6-DoF Movable Object Physics Rig
@@ -87,6 +88,11 @@ export class UniversalVRRig {
     this._mountVRButton();
     this._setupDesktopShiftDrag();
     this._exposeVRAPI();
+
+    // Real-Time MuJoCo 4.1.0 WASM Rigid-Body Physics Engine!
+    // Defers compilation until next microtask/WASM load so ALL 15-round props & surfaces are compiled automatically!
+    this.mujoco = new MuJoCoWasmBridge({ vrRig: this, harness: this.harness, scene: this.scene, audio: this.audio });
+    this.mujoco.init();
   }
 
   _initMovables(movableIds) {
@@ -115,6 +121,8 @@ export class UniversalVRRig {
         grabDistance: 0.5,
         grabLocalOffset: new THREE.Vector3(),
         grabQuatOffset: new THREE.Quaternion(),
+        grabTargetPos: originPos.clone(),
+        grabTargetQuat: ent.object3D.quaternion.clone(),
         falling: false,
         freeMoved: false, // true once user physically picked it up & moved it!
         mass: ent.physics?.mass_kg ?? 1.0,
@@ -141,11 +149,13 @@ export class UniversalVRRig {
       vel: new THREE.Vector3(), angVel: new THREE.Vector3(),
       grabbedBy: null, grabDistance: 0.5,
       grabLocalOffset: new THREE.Vector3(), grabQuatOffset: new THREE.Quaternion(),
+      grabTargetPos: originPos.clone(), grabTargetQuat: ent.object3D.quaternion.clone(),
       falling: false, freeMoved: false,
       mass: ent.physics?.mass_kg ?? 1.0,
       restitution: ent.physics?.restitution ?? 0.22,
       friction: ent.physics?.friction ?? 0.65
     });
+    if (this.mujoco?.ready) this.mujoco.rebuildFromScene();
     return true;
   }
 
@@ -241,6 +251,7 @@ export class UniversalVRRig {
       m.object3D.quaternion.copy(m.homeQuat);
       this.harness.setEntitySupport(m.id, m.homeSupportedBy);
     }
+    this.mujoco?.reset();
   }
 
   // ==========================================================================
@@ -408,6 +419,8 @@ export class UniversalVRRig {
     const relWorld = targetM.object3D.position.clone().sub(ctrlPos);
     targetM.grabLocalOffset.copy(relWorld).applyQuaternion(invCtrlQ);
     targetM.grabQuatOffset.copy(invCtrlQ).multiply(targetM.object3D.quaternion);
+    targetM.grabTargetPos.copy(targetM.object3D.position);
+    targetM.grabTargetQuat.copy(targetM.object3D.quaternion);
 
     this.harness.setEntitySupport(targetM.id, null);
     ctrlState.grabbed = targetM;
@@ -438,6 +451,9 @@ export class UniversalVRRig {
     m.vel.copy(ctrlState.vel).clampLength(0, 9.0);
     m.angVel.copy(ctrlState.angVel).clampLength(0, 10.0);
     m.falling = true;
+    if (this.mujoco?.ready) {
+      this.mujoco.launchBody(m.id, m.vel, m.angVel);
+    }
   }
 
   _onTriggerPress(ctrlState) {
@@ -852,6 +868,8 @@ export class UniversalVRRig {
       m.grabbedBy = 'desktop';
       m.falling = false;
       m.freeMoved = true;
+      m.grabTargetPos.copy(m.object3D.position);
+      m.grabTargetQuat.copy(m.object3D.quaternion);
       this.harness.setEntitySupport(m.id, null);
       if (this.controls) this.controls.enabled = false;
 
@@ -875,7 +893,8 @@ export class UniversalVRRig {
         dragVel.copy(hitPt).sub(prevPt).divideScalar(dt);
         prevPt.copy(hitPt);
         lastTs = now;
-        activeM.object3D.position.copy(hitPt);
+        activeM.grabTargetPos.copy(hitPt);
+        if (!this.mujoco?.ready) activeM.object3D.position.copy(hitPt);
       }
     });
 
@@ -891,6 +910,9 @@ export class UniversalVRRig {
       m.vel.copy(dragVel).clampLength(0, 5.5);
       m.angVel.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2);
       m.falling = true;
+      if (this.mujoco?.ready) {
+        this.mujoco.launchBody(m.id, m.vel, m.angVel);
+      }
     });
   }
 
@@ -946,12 +968,16 @@ export class UniversalVRRig {
             }
           }
 
-          // Update 6-DoF grabbed object pose
+          // Update 6-DoF grabbed object target pose (MuJoCo spring-damper tracks this with real collisions!)
           if (st.grabbed) {
             const m = st.grabbed;
             const worldOff = m.grabLocalOffset.clone().applyQuaternion(curQuat);
-            m.object3D.position.copy(curPos).add(worldOff);
-            m.object3D.quaternion.copy(curQuat).multiply(m.grabQuatOffset);
+            m.grabTargetPos.copy(curPos).add(worldOff);
+            m.grabTargetQuat.copy(curQuat).multiply(m.grabQuatOffset);
+            if (!this.mujoco?.ready) {
+              m.object3D.position.copy(m.grabTargetPos);
+              m.object3D.quaternion.copy(m.grabTargetQuat);
+            }
             st.dot.visible = false;
             continue;
           }
@@ -977,8 +1003,12 @@ export class UniversalVRRig {
       }
     }
 
-    // 2. Step ballistic gravity, bounce & friction for all released movable props!
-    this._stepMovablePhysics(dt);
+    // 2. Step REAL-TIME MuJoCo 4.1.0 WASM multi-body physics (fallback to JS solver only during 0.2s WASM load!)
+    if (this.mujoco?.ready) {
+      this.mujoco.step(dt);
+    } else {
+      this._stepMovablePhysics(dt);
+    }
 
     // 2.5. Step continuous 6-DoF VR/Desktop physical proximity & tilt couplings!
     this._stepProximityRules(dt);
@@ -998,6 +1028,7 @@ export class UniversalVRRig {
         this.harness.setEntitySupport(id, null);
         m.vel.set(...vel);
         m.angVel.set(2.0, 1.5, -1.8);
+        if (this.mujoco?.ready) this.mujoco.launchBody(id, m.vel, m.angVel);
         return { ok: true, entity: id, velocity: vel };
       },
       resetMovables: () => { this.resetAllMovables(); return { ok: true }; }

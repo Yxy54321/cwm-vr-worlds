@@ -3,7 +3,7 @@
 - **Title**: WBench Case 270 · Cozy Study Room
 - **Overall Pipeline Gate**: **PASS**
 - **Spec SHA-256**: `0bc7e7cff855a515...`
-- **Generated (UTC)**: `2026-12-01T16:57:06.266951+00:00`
+- **Generated (UTC)**: `2026-12-02T01:32:04.175931+00:00`
 - **MuJoCo Engine**: `v3.16.0` (`/Users/xiaoyi/.gemini/antigravity/scratch/code-world-harness/mujoco_cache/case_270_study.xml`)
 
 ## Gate Summary

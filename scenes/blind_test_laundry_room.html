@@ -30,7 +30,7 @@ import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { WorldHarnessSDK } from '../harness/world_sdk.js?v=4';
 import { GeometryCraft, MaterialCraft, createStudioIBL, autoMountContactShadows } from '../harness/asset_craft.js';
 import { SpringDamper1D, ContainerFluidODE, RotationalDrumODE, MuJoCoTrajectoryPlayer } from '../harness/physics_kernel.js';
-import { UniversalVRRig } from '../harness/vr_rig.js?v=4';
+import { UniversalVRRig } from '../harness/vr_rig.js?v=5';
 import { installLaundryRounds1To5 } from './modules/laundry_rounds_1_5.js?v=1';
 import { installLaundryRounds6To10 } from './modules/laundry_rounds_6_10.js?v=1';
 import { installLaundryRounds11To15 } from './modules/laundry_rounds_11_15.js?v=1';
@@ -685,6 +685,8 @@ const vrRig = new UniversalVRRig({
   surfaces: [
     { id: 'washer_body', y: 0.86, minX: -0.32, maxX: 0.32, minZ: -0.56, maxZ: 0.06, restitution: 0.14, friction: 0.55 },
     { id: 'storage_shelf', y: 0.788, minX: -1.28, maxX: -0.48, minZ: -0.56, maxZ: -0.12, restitution: 0.12, friction: 0.65 },
+    { id: 'storage_shelf_mid', y: 0.428, minX: -1.28, maxX: -0.48, minZ: -0.56, maxZ: -0.12, restitution: 0.12, friction: 0.65 },
+    { id: 'storage_shelf_bot', y: 0.068, minX: -1.28, maxX: -0.48, minZ: -0.56, maxZ: -0.12, restitution: 0.12, friction: 0.65 },
     { id: 'tile_floor', y: 0.0, minX: -2.2, maxX: 2.2, minZ: -1.8, maxZ: 2.2, restitution: 0.18, friction: 0.68 }
   ],
   onInteractEntity: (id) => {
